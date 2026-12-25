@@ -1,0 +1,116 @@
+#root {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 2rem;
+  text-align: center;
+}
+
+.logo {
+  height: 6em;
+  padding: 1.5em;
+  will-change: filter;
+  transition: filter 300ms;
+}
+.logo:hover {
+  filter: drop-shadow(0 0 2em #646cffaa);
+}
+.logo.react:hover {
+  filter: drop-shadow(0 0 2em #61dafbaa);
+}
+
+@keyframes logo-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  a:nth-of-type(2) .logo {
+    animation: logo-spin infinite 20s linear;
+  }
+}
+
+.card {
+  padding: 2em;
+}
+
+.read-the-docs {
+  color: #888;
+}
+/* Heirloom card elevation and gentle hover settling */
+.card-heirloom {
+  background-color: var(--color-warm-white);
+  border: 1px solid var(--color-sand-border);
+  box-shadow: 0 1px 2px rgba(43, 31, 22, 0.04), 0 8px 24px -14px rgba(43, 31, 22, 0.08);
+}
+
+.card-heirloom-hover {
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.card-heirloom-hover:hover {
+  transform: translateY(-2px);
+  border-color: var(--color-sand-strong);
+  box-shadow: 0 4px 10px rgba(43, 31, 22, 0.06), 0 14px 32px -14px rgba(43, 31, 22, 0.14);
+}
+
+/* Drop cap styling for reading stories */
+.story-dropcap::first-letter {
+  font-family: var(--font-serif);
+  font-size: 3.1rem;
+  line-height: 0.88;
+  float: left;
+  margin-right: 0.65rem;
+  margin-top: 0.22rem;
+  font-weight: 500;
+  color: var(--color-chestnut);
+}
+
+/* Subtle voice waveform animation */
+@keyframes voicePulse {
+  0%, 100% {
+    transform: scaleY(0.32);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.wave-bar-active {
+  animation: voicePulse 1.05s ease-in-out infinite;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wave-bar-active {
+    animation: none;
+    transform: scaleY(0.65);
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* Clean warm scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-cream);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-sand-strong);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-taupe);
+}
