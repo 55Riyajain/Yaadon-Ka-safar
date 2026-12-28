@@ -36,8 +36,9 @@ export function Sidebar({
   const navigate = useNavigate();
   const [spaceOpen, setSpaceOpen] = useState(false);
 
-  const initials = (user?.name || 'AV')
+  const initials = (user?.name || 'YF')
     .split(' ')
+    .filter(Boolean)
     .map((n) => n[0])
     .slice(0, 2)
     .join('')
@@ -74,7 +75,9 @@ export function Sidebar({
         >
           <div className="min-w-0">
             <p className="text-xs text-taupe">Family Space</p>
-            <p className="text-sm font-medium text-espresso truncate">{activeSpace.name}</p>
+            <p className="text-sm font-medium text-espresso truncate">
+              {activeSpace?.name || 'No space yet'}
+            </p>
           </div>
           <ChevronDown
             className={`w-4 h-4 text-taupe shrink-0 transition-transform ${
@@ -85,24 +88,29 @@ export function Sidebar({
 
         {spaceOpen && (
           <div className="absolute left-4 right-4 top-full mt-1 z-30 rounded-xl bg-warm-white border border-sand-border shadow-lg py-1.5">
-            {spaces.map((space) => (
-              <button
-                key={space.id}
-                type="button"
-                onClick={() => {
-                  onSelectSpace(space.id);
-                  setSpaceOpen(false);
-                }}
-                className={`w-full text-left px-3 py-2 text-sm hover:bg-parchment transition-colors cursor-pointer ${
-                  space.id === activeSpace.id ? 'text-sienna font-medium' : 'text-espresso'
-                }`}
-              >
-                <span className="block truncate">{space.name}</span>
-                <span className="block text-xs text-taupe truncate tabular-nums">
-                  Est. {space.foundedYear} · {space.roots}
-                </span>
-              </button>
-            ))}
+            {spaces.length === 0 ? (
+              <p className="px-3 py-2 text-xs text-taupe">No family spaces created yet.</p>
+            ) : (
+              spaces.map((space) => (
+                <button
+                  key={space.id}
+                  type="button"
+                  onClick={() => {
+                    onSelectSpace(space.id);
+                    setSpaceOpen(false);
+                  }}
+                  className={`w-full text-left px-3 py-2 text-sm hover:bg-parchment transition-colors cursor-pointer ${
+                    space.id === activeSpace?.id ? 'text-sienna font-medium' : 'text-espresso'
+                  }`}
+                >
+                  <span className="block truncate">{space.name}</span>
+                  <span className="block text-xs text-taupe truncate tabular-nums">
+                    {space.foundedYear ? `Est. ${space.foundedYear}` : 'Family Space'}
+                    {space.roots ? ` · ${space.roots}` : ''}
+                  </span>
+                </button>
+              ))
+            )}
             <div className="my-1 border-t border-sand-border/80" />
             <Link
               to="/create-space"
@@ -174,8 +182,12 @@ export function Sidebar({
               {initials}
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-medium text-espresso truncate">{user.name}</p>
-              <p className="text-xs text-taupe truncate">{user.relation}</p>
+              <p className="text-sm font-medium text-espresso truncate">
+                {user?.name || 'Family Member'}
+              </p>
+              <p className="text-xs text-taupe truncate">
+                {user?.relation || user?.email || 'Account'}
+              </p>
             </div>
           </Link>
           <button

@@ -79,7 +79,7 @@ export function DashboardLayout({
       <div className="flex-1 min-w-0 flex flex-col">
         <Navbar
           variant="dashboard"
-          activeSpaceName={activeSpace.name}
+          activeSpaceName={activeSpace?.name || 'Your Family Space'}
           pageTitle={pageTitle}
           onOpenSidebar={() => setMobileMenuOpen(true)}
         />

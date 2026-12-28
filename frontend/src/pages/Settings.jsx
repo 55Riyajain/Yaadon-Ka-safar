@@ -28,12 +28,13 @@ export function Settings({
     onUpdateSpace(space);
   };
 
-  const initials = (profile?.name || 'AV')
+  const initials = (profile?.name || 'YF')
     .split(' ')
+    .filter(Boolean)
     .map((n) => n[0])
     .slice(0, 2)
     .join('')
-    .toUpperCase();
+    .toUpperCase() || 'YF';
 
   return (
     <div className="space-y-8 max-w-4xl">
@@ -53,8 +54,12 @@ export function Settings({
             {initials}
           </div>
           <div>
-            <h2 className="font-serif text-xl text-espresso font-medium">{profile.name}</h2>
-            <p className="text-xs text-taupe mt-0.5">{profile.email}</p>
+            <h2 className="font-serif text-xl text-espresso font-medium">
+              {profile?.name || 'Your Profile'}
+            </h2>
+            <p className="text-xs text-taupe mt-0.5">
+              {profile?.email || 'Not signed in yet'}
+            </p>
           </div>
         </div>
 
@@ -181,56 +186,70 @@ export function Settings({
       </form>
 
       {/* Active Space Settings */}
-      <form onSubmit={handleSaveSpace} className="card-heirloom rounded-2xl p-6 sm:p-8 space-y-5">
-        <h2 className="font-serif text-xl text-espresso font-medium">Family Space Settings</h2>
-        <div className="grid sm:grid-cols-2 gap-4">
-          <div>
-            <label htmlFor="sp-name" className="block text-sm font-medium text-espresso mb-1.5">
-              Space Name
-            </label>
-            <input
-              id="sp-name"
-              type="text"
-              value={space.name}
-              onChange={(e) => setSpace({ ...space, name: e.target.value })}
-              className="w-full px-4 py-2.5 rounded-xl bg-cream border border-sand-strong text-sm text-espresso focus:border-sienna outline-none"
-            />
+      {space ? (
+        <form onSubmit={handleSaveSpace} className="card-heirloom rounded-2xl p-6 sm:p-8 space-y-5">
+          <h2 className="font-serif text-xl text-espresso font-medium">Family Space Settings</h2>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="sp-name" className="block text-sm font-medium text-espresso mb-1.5">
+                Space Name
+              </label>
+              <input
+                id="sp-name"
+                type="text"
+                value={space.name || ''}
+                onChange={(e) => setSpace({ ...space, name: e.target.value })}
+                className="w-full px-4 py-2.5 rounded-xl bg-cream border border-sand-strong text-sm text-espresso focus:border-sienna outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="sp-privacy" className="block text-sm font-medium text-espresso mb-1.5">
+                Privacy Default
+              </label>
+              <select
+                id="sp-privacy"
+                value={space.privacy || 'Private Family Circle'}
+                onChange={(e) => setSpace({ ...space, privacy: e.target.value })}
+                className="w-full px-4 py-2.5 rounded-xl bg-cream border border-sand-strong text-sm text-espresso focus:border-sienna outline-none"
+              >
+                <option value="Private Family Circle">Private Family Circle</option>
+                <option value="Invite with Link">Invite with Link</option>
+                <option value="Read-Only Archive">Read-Only Archive</option>
+              </select>
+            </div>
           </div>
-          <div>
-            <label htmlFor="sp-privacy" className="block text-sm font-medium text-espresso mb-1.5">
-              Privacy Default
-            </label>
-            <select
-              id="sp-privacy"
-              value={space.privacy}
-              onChange={(e) => setSpace({ ...space, privacy: e.target.value })}
-              className="w-full px-4 py-2.5 rounded-xl bg-cream border border-sand-strong text-sm text-espresso focus:border-sienna outline-none"
-            >
-              <option value="Private Family Circle">Private Family Circle</option>
-              <option value="Invite with Link">Invite with Link</option>
-              <option value="Read-Only Archive">Read-Only Archive</option>
-            </select>
+          <div className="flex justify-end">
+            <Button type="submit" variant="subtle" size="md">
+              Update Space
+            </Button>
           </div>
-        </div>
-        <div className="flex justify-end">
-          <Button type="submit" variant="subtle" size="md">
-            Update Space
+        </form>
+      ) : (
+        <div className="card-heirloom rounded-2xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 className="font-serif text-xl text-espresso font-medium">Family Space Settings</h2>
+            <p className="text-xs text-taupe mt-1">
+              No active family space yet. Create one to manage privacy and space details.
+            </p>
+          </div>
+          <Button to="/create-space" variant="subtle" size="md">
+            Create Family Space
           </Button>
         </div>
-      </form>
+      )}
 
-      {/* Reset & Sign out */}
+      {/* Local Data & Session */}
       <div className="card-heirloom rounded-2xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="font-serif text-lg text-espresso font-medium">Sample Data & Session</h2>
+          <h2 className="font-serif text-lg text-espresso font-medium">Local Data & Session</h2>
           <p className="text-xs text-taupe mt-1">
-            All edits stay in your browser. Restore original demo memories anytime.
+            Clear browser-cached data before connecting to your backend.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           <Button variant="subtle" size="sm" onClick={onResetData}>
             <RotateCcw className="w-3.5 h-3.5" />
-            Reset Demo Data
+            Clear Local Data
           </Button>
           <Button
             variant="danger"

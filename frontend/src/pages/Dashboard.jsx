@@ -20,14 +20,23 @@ export function Dashboard({ user, activeSpace, memories, members, onToggleFavori
   );
   const earliestYear = memories.length
     ? Math.min(...memories.map((m) => m.year))
-    : activeSpace.foundedYear;
+    : null;
+  const latestYear = memories.length
+    ? Math.max(...memories.map((m) => m.year))
+    : null;
+  const timelineSpan = earliestYear
+    ? earliestYear === latestYear
+      ? String(earliestYear)
+      : `${earliestYear}–${latestYear}`
+    : '—';
+  const spaceName = activeSpace?.name || 'Your Family Space';
 
   return (
     <div className="space-y-8 sm:space-y-10">
       {/* Welcome & Quick Actions */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p className="text-sm text-taupe mb-1">{activeSpace.name}</p>
+          <p className="text-sm text-taupe mb-1">{spaceName}</p>
           <h1 className="font-serif text-3xl sm:text-4xl text-espresso font-medium">
             Welcome back, {firstName}
           </h1>
@@ -48,9 +57,9 @@ export function Dashboard({ user, activeSpace, memories, members, onToggleFavori
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
           { label: 'Total Memories', value: memories.length, sub: 'Stories & letters' },
-          { label: 'Family Members', value: members.length, sub: 'Across 3 generations' },
+          { label: 'Family Members', value: members.length, sub: 'Across generations' },
           { label: 'Voice Preserved', value: `${totalMinutes} min`, sub: 'Audio recordings' },
-          { label: 'Timeline Span', value: `${earliestYear}–2024`, sub: 'Saved history' },
+          { label: 'Timeline Span', value: timelineSpan, sub: 'Saved history' },
         ].map((item) => (
           <div key={item.label} className="card-heirloom rounded-2xl p-5">
             <p className="text-xs text-taupe mb-1">{item.label}</p>
@@ -116,27 +125,51 @@ export function Dashboard({ user, activeSpace, memories, members, onToggleFavori
           <div>
             <h2 className="font-serif text-2xl text-espresso font-medium">Recent Memories</h2>
             <p className="text-sm text-taupe mt-0.5">
-              Latest voices and stories added to {activeSpace.name}
+              Latest voices and stories added to {spaceName}
             </p>
           </div>
-          <Link
-            to="/library"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-chestnut hover:text-sienna transition-colors whitespace-nowrap"
-          >
-            View all ({memories.length})
-            <ArrowRight className="w-4 h-4" />
-          </Link>
+          {memories.length > 0 && (
+            <Link
+              to="/library"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-chestnut hover:text-sienna transition-colors whitespace-nowrap"
+            >
+              View all ({memories.length})
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          )}
         </div>
 
-        <div className="grid md:grid-cols-3 gap-6">
-          {recentMemories.map((memory) => (
-            <MemoryCard
-              key={memory.id}
-              memory={memory}
-              onToggleFavorite={onToggleFavorite}
-            />
-          ))}
-        </div>
+        {recentMemories.length === 0 ? (
+          <div className="card-heirloom rounded-2xl p-8 sm:p-10 text-center space-y-4">
+            <h3 className="font-serif text-2xl text-espresso font-medium">
+              Your family archive is ready
+            </h3>
+            <p className="text-sm text-umber max-w-md mx-auto">
+              Start by setting up a family space or recording your first voice memory. Stories saved here or synced from your backend will appear right away.
+            </p>
+            <div className="flex flex-wrap justify-center gap-3 pt-1">
+              {!activeSpace && (
+                <Button to="/create-space" variant="outline" size="md">
+                  Create Family Space
+                </Button>
+              )}
+              <Button to="/record" variant="primary" size="md">
+                <Mic className="w-4 h-4" />
+                Record First Memory
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="grid md:grid-cols-3 gap-6">
+            {recentMemories.map((memory) => (
+              <MemoryCard
+                key={memory.id}
+                memory={memory}
+                onToggleFavorite={onToggleFavorite}
+              />
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Quick Action Cards */}

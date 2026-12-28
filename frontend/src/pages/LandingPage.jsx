@@ -40,12 +40,12 @@ export function LandingPage({ memories = [] }) {
 
             <div className="mt-10 pt-6 border-t border-sand-border grid grid-cols-3 gap-4">
               <div>
-                <p className="font-serif text-2xl text-espresso tabular-nums">3</p>
-                <p className="text-xs text-taupe mt-0.5">Generations together</p>
+                <p className="font-serif text-2xl text-espresso tabular-nums">Voice</p>
+                <p className="text-xs text-taupe mt-0.5">Record & replay</p>
               </div>
               <div>
-                <p className="font-serif text-2xl text-espresso tabular-nums">1954</p>
-                <p className="text-xs text-taupe mt-0.5">Earliest saved story</p>
+                <p className="font-serif text-2xl text-espresso tabular-nums">Timeline</p>
+                <p className="text-xs text-taupe mt-0.5">Chronological view</p>
               </div>
               <div>
                 <p className="font-serif text-2xl text-espresso tabular-nums">HI / EN</p>
@@ -58,16 +58,16 @@ export function LandingPage({ memories = [] }) {
             <div className="relative rounded-3xl overflow-hidden card-heirloom flex-1 min-h-[320px] sm:min-h-[420px]">
               <img
                 src={FAMILY_IMAGES.heroVeranda}
-                alt="Multi-generational Indian family looking through an heirloom photo album on a sunlit veranda"
+                alt="Multi-generational Indian family looking through a photo album on a sunlit veranda"
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover"
               />
               <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#241810]/85 via-[#241810]/40 to-transparent p-6 sm:p-8 pt-20">
                 <p className="text-xs text-warm-white/80 mb-1">
-                  The Verma Family Archive · Jaipur
+                  Private Family Archive
                 </p>
                 <p className="font-serif text-xl sm:text-2xl text-warm-white leading-snug max-w-[34ch]">
-                  “When Aarav pointed to the cricket photo, Dadaji remembered a story we had never heard.”
+                  Keep the voices, stories, and laughter of every generation together in one calm place.
                 </p>
               </div>
             </div>
@@ -125,14 +125,14 @@ export function LandingPage({ memories = [] }) {
         </div>
       </section>
 
-      {/* Featured Sample Memories */}
+      {/* Saved Family Stories */}
       <section
         id="featured-memories"
         className="max-w-[1200px] mx-auto px-5 sm:px-8 py-16 sm:py-24"
       >
         <div className="flex flex-wrap items-end justify-between gap-4 mb-10">
           <div>
-            <p className="text-sm text-sienna font-medium mb-2">Inside the sample archive</p>
+            <p className="text-sm text-sienna font-medium mb-2">Your Family Archive</p>
             <h2 className="font-serif text-3xl sm:text-4xl text-espresso font-medium">
               Saved Family Stories
             </h2>
@@ -146,11 +146,30 @@ export function LandingPage({ memories = [] }) {
           </Link>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-6">
-          {featured.map((memory) => (
-            <MemoryCard key={memory.id} memory={memory} />
-          ))}
-        </div>
+        {featured.length > 0 ? (
+          <div className="grid md:grid-cols-3 gap-6">
+            {featured.map((memory) => (
+              <MemoryCard key={memory.id} memory={memory} />
+            ))}
+          </div>
+        ) : (
+          <div className="card-heirloom rounded-3xl p-10 sm:p-12 text-center space-y-4">
+            <h3 className="font-serif text-2xl text-espresso font-medium">
+              Your family story library is ready
+            </h3>
+            <p className="text-sm text-umber max-w-md mx-auto leading-relaxed">
+              Create your family space and record your first story or upload an audio memory to see it appear here.
+            </p>
+            <div className="pt-2 flex flex-wrap justify-center gap-3">
+              <Button to="/create-space" variant="secondary" size="md">
+                Create Family Space
+              </Button>
+              <Button to="/record" variant="primary" size="md">
+                Record First Memory
+              </Button>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Gentle Closing Callout */}
@@ -159,18 +178,18 @@ export function LandingPage({ memories = [] }) {
           <div className="lg:col-span-4">
             <img
               src={FAMILY_IMAGES.grandfatherPortrait}
-              alt="Portrait of grandfather Harishchandra Verma smiling by the morning window"
+              alt="Warm portrait representing elders sharing stories across generations"
               referrerPolicy="no-referrer"
               className="aspect-square max-w-[260px] w-full mx-auto lg:mx-0 rounded-2xl object-cover border border-sand-border"
             />
           </div>
           <div className="lg:col-span-8 space-y-4">
-            <p className="text-xs text-taupe tabular-nums">1948 – 2024 · Jaipur, Rajasthan</p>
+            <p className="text-xs text-taupe">Preserve Voices & Stories</p>
             <h2 className="font-serif text-2xl sm:text-3xl text-espresso leading-snug">
-              “If you ever forget how deeply you are rooted, just come back and listen to one story.”
+              Every family has memories worth hearing again in the voices of those who lived them.
             </h2>
             <p className="text-sm text-umber">
-              — Harishchandra Verma (Dadaji), preserved in Yaadon Ka Safar
+              Connect your account to start recording, transcribing, and revisiting your private archive.
             </p>
             <div className="pt-2 flex flex-wrap gap-3">
               <Button to="/record" variant="primary" size="md">

@@ -55,7 +55,7 @@ export function Navbar({ variant = 'landing', activeSpaceName, pageTitle, onOpen
             How It Works
           </a>
           <a href="#featured-memories" className="hover:text-espresso transition-colors whitespace-nowrap shrink-0">
-            Sample Archive
+            Memories
           </a>
           <Link to="/timeline" className="hover:text-espresso transition-colors whitespace-nowrap shrink-0">
             Timeline

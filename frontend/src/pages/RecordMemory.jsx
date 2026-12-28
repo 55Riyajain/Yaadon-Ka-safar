@@ -21,8 +21,8 @@ export function RecordMemory({ members, user, onSaveMemory }) {
   const [customMemberName, setCustomMemberName] = useState('');
   const [language, setLanguage] = useState('Hindi');
   const [category, setCategory] = useState('Childhood');
-  const [year, setYear] = useState('2024');
-  const [location, setLocation] = useState('Jaipur, Rajasthan');
+  const [year, setYear] = useState(String(new Date().getFullYear()));
+  const [location, setLocation] = useState('');
   const [notes, setNotes] = useState('');
   const [selectedPhoto, setSelectedPhoto] = useState(FAMILY_IMAGES.monsoonChai);
   const [promptIndex, setPromptIndex] = useState(0);
@@ -121,13 +121,6 @@ export function RecordMemory({ members, user, onSaveMemory }) {
       streamRef.current?.getTracks().forEach((t) => t.stop());
     }
     setStatus('ready');
-    if (!notes.trim()) {
-      setNotes(
-        language === 'Hindi'
-          ? 'Dadi ki pyaari kahani: “Shaam ki chai ke waqt jab poora parivaar aangan mein baithta tha, har kisi ke paas sunane ko ek yaad hoti thi.”'
-          : '“I still remember the warm afternoon sunlight across the courtyard while we gathered around brass teacups sharing stories.”'
-      );
-    }
   };
 
   const resetRecording = () => {
@@ -170,17 +163,15 @@ export function RecordMemory({ members, user, onSaveMemory }) {
     }
     const chosenMember = members.find((m) => m.id === memberId);
     const finalMemberName = customMemberName.trim() || chosenMember?.name || 'Family Member';
-    const parsedYear = parseInt(year, 10) || 2024;
-    const text =
-      notes.trim() ||
-      'A cherished voice memory preserved inside Yaadon Ka Safar.';
+    const parsedYear = parseInt(year, 10) || new Date().getFullYear();
+    const text = notes.trim();
 
     const created = onSaveMemory({
       title: title.trim(),
       memberId: chosenMember?.id || 'custom',
       memberName: finalMemberName,
       relation: chosenMember?.relation || 'Family Relative',
-      recordedBy: user.name,
+      recordedBy: user?.name || '',
       language,
       year: parsedYear,
       date: new Date().toLocaleDateString('en-GB', {
@@ -191,7 +182,7 @@ export function RecordMemory({ members, user, onSaveMemory }) {
       location: location.trim() || 'Family Home',
       category,
       durationSec: Math.max(elapsedSec, 42),
-      hasAudio: true,
+      hasAudio: Boolean(audioUrl || status === 'ready'),
       isFavorite: true,
       imageUrl: selectedPhoto,
       imageCaption: `${title.trim()} — saved from ${location.trim() || 'family archive'}.`,
@@ -347,7 +338,7 @@ export function RecordMemory({ members, user, onSaveMemory }) {
                       />
                     </div>
                     <p className="text-[11px] text-taupe mt-1 tabular-nums">
-                      Preview · {formatDuration(Math.max(elapsedSec, 42))} (sample playback)
+                      Preview · {formatDuration(Math.max(elapsedSec, 42))} (audio preview)
                     </p>
                   </div>
                 </div>
@@ -369,7 +360,7 @@ export function RecordMemory({ members, user, onSaveMemory }) {
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g., Dadi’s Summer Mango Pickle Story"
+              placeholder="e.g., Summer Evening Story"
               className="w-full px-4 py-2.5 rounded-xl bg-cream border border-sand-strong text-sm text-espresso placeholder:text-taupe/70 focus:border-sienna outline-none"
             />
           </div>
@@ -385,11 +376,15 @@ export function RecordMemory({ members, user, onSaveMemory }) {
                 onChange={(e) => setMemberId(e.target.value)}
                 className="w-full px-4 py-2.5 rounded-xl bg-cream border border-sand-strong text-sm text-espresso focus:border-sienna outline-none"
               >
-                {members.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name} ({m.relation})
-                  </option>
-                ))}
+                {members.length === 0 ? (
+                  <option value="">No members added yet — type a name beside</option>
+                ) : (
+                  members.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name} ({m.relation})
+                    </option>
+                  ))
+                )}
               </select>
             </div>
 
@@ -473,7 +468,8 @@ export function RecordMemory({ members, user, onSaveMemory }) {
               type="text"
               value={location}
               onChange={(e) => setLocation(e.target.value)}
-              className="w-full px-4 py-2.5 rounded-xl bg-cream border border-sand-strong text-sm text-espresso focus:border-sienna outline-none"
+              placeholder="e.g., Jaipur, Rajasthan"
+              className="w-full px-4 py-2.5 rounded-xl bg-cream border border-sand-strong text-sm text-espresso placeholder:text-taupe/70 focus:border-sienna outline-none"
             />
           </div>
 
@@ -526,7 +522,7 @@ export function RecordMemory({ members, user, onSaveMemory }) {
 
           <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
             <span className="text-xs text-taupe">
-              Saves locally in your browser. Ready for future Sarvam AI transcription.
+              Saves locally in your browser.
             </span>
             <Button type="submit" variant="primary" size="md">
               Save Recording

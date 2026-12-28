@@ -32,9 +32,9 @@ export function AppRoutes({ store }) {
                     relation: profile.relation,
                     location: profile.location,
                   }
-                : { ...store.user, email };
+                : { ...store.user, email, name: store.user.name || email.split('@')[0] };
               store.updateUser(nextUser);
-              store.showToast(`Welcome back, ${nextUser.name.split(' ')[0]}`);
+              store.showToast(`Welcome back, ${(nextUser.name || 'Friend').split(' ')[0]}`);
             }}
           />
         }
@@ -131,7 +131,7 @@ export function AppRoutes({ store }) {
             <FamilyMembers
               members={store.members}
               memories={store.memories}
-              spaceName={store.activeSpace.name}
+              spaceName={store.activeSpace?.name || 'Your Family Space'}
               onAddMember={store.addMember}
               onShowToast={store.showToast}
             />
@@ -145,7 +145,7 @@ export function AppRoutes({ store }) {
               activeSpace={store.activeSpace}
               onUpdateUser={store.updateUser}
               onUpdateSpace={store.updateSpace}
-              onResetData={store.resetAllData}
+              onResetData={store.clearAllData}
               onShowToast={store.showToast}
             />
           }

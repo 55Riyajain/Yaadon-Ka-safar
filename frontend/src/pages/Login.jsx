@@ -15,67 +15,33 @@ import { Button } from '../components/Button';
 import { FAMILY_IMAGES } from '../data/familyMembers';
 
 const REMEMBER_EMAIL_KEY = 'yaadon_remembered_email';
-const DEMO_OTP = '2468';
 
 const STORY_SLIDES = [
   {
     image: FAMILY_IMAGES.weddingAlbum,
     alt: 'Open heirloom family photo album and ribbon-tied letters on warm linen',
-    kicker: 'Varanasi · 1969',
-    quote: '“Keep a jasmine sprig inside this envelope so the room smells like home.”',
-    author: 'From the ribbon-tied railway letters',
+    kicker: 'Preserved Letters',
+    quote: '“Every handwritten note and quiet photograph holds a voice waiting to be heard again.”',
+    author: 'Yaadon Ka Safar',
   },
   {
     image: FAMILY_IMAGES.heroVeranda,
     alt: 'Multi-generational Indian family looking through a vintage photo album on a veranda',
-    kicker: 'Jaipur · 2023',
-    quote: '“When Aarav pointed to the cricket photo, Dadaji remembered a story we had never heard.”',
-    author: 'Sunday afternoon veranda reunion',
+    kicker: 'Shared Moments',
+    quote: '“Bring generations together around the stories that shaped your family.”',
+    author: 'Yaadon Ka Safar',
   },
   {
     image: FAMILY_IMAGES.grandmotherKitchen,
     alt: 'Grandmother and granddaughter rolling warm flatbread in a sunlit heritage kitchen',
-    kicker: 'Jaipur · 2024',
-    quote: '“A round roti is never about perfection. It is about the warmth of the kitchen.”',
-    author: 'Kamla Devi Verma (Dadi)',
+    kicker: 'Everyday Traditions',
+    quote: '“Preserve recipes, laughter, and afternoon memories in the voices you love most.”',
+    author: 'Yaadon Ka Safar',
   },
 ];
 
 export function Login({ members = [], onLogin }) {
   const navigate = useNavigate();
-
-  // Quick account options pulled from family members
-  const quickProfiles = [
-    members.find((m) => m.id === 'mem-5') || {
-      id: 'mem-5',
-      name: 'Ananya Verma',
-      relation: 'Family Keeper',
-      location: 'Bengaluru, India',
-      email: 'ananya.verma@example.com',
-      initials: 'AV',
-      avatarBg: '#C48B68',
-    },
-    members.find((m) => m.id === 'mem-1') || {
-      id: 'mem-1',
-      name: 'Harishchandra Verma',
-      relation: 'Dadaji',
-      location: 'Jaipur, Rajasthan',
-      email: 'harish.verma@example.com',
-      avatarUrl: FAMILY_IMAGES.grandfatherPortrait,
-      initials: 'HV',
-      avatarBg: '#D8BFA8',
-    },
-    members.find((m) => m.id === 'mem-2') || {
-      id: 'mem-2',
-      name: 'Kamla Devi Verma',
-      relation: 'Dadi',
-      location: 'Jaipur, Rajasthan',
-      email: 'kamla.verma@example.com',
-      avatarUrl: FAMILY_IMAGES.grandmotherKitchen,
-      initials: 'KD',
-      avatarBg: '#C8A586',
-    },
-  ];
 
   // Carousel state
   const [slideIdx, setSlideIdx] = useState(0);
@@ -87,15 +53,14 @@ export function Login({ members = [], onLogin }) {
   const [method, setMethod] = useState('password');
 
   // Form state
-  const [selectedProfileId, setSelectedProfileId] = useState(quickProfiles[0].id);
   const [email, setEmail] = useState(() => {
     try {
-      return window.localStorage.getItem(REMEMBER_EMAIL_KEY) || quickProfiles[0].email;
+      return window.localStorage.getItem(REMEMBER_EMAIL_KEY) || '';
     } catch {
-      return quickProfiles[0].email;
+      return '';
     }
   });
-  const [password, setPassword] = useState('family-archive');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [capsLockOn, setCapsLockOn] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
@@ -120,24 +85,11 @@ export function Login({ members = [], onLogin }) {
     return () => window.clearInterval(timer);
   }, [carouselPaused]);
 
-  const activeProfile =
-    quickProfiles.find((p) => p.id === selectedProfileId) ||
-    quickProfiles.find((p) => p.email.toLowerCase() === email.trim().toLowerCase());
+  const matchedMember = members.find(
+    (m) => (m.email || '').toLowerCase() === email.trim().toLowerCase()
+  );
 
   const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
-
-  const handleSelectProfile = (profile) => {
-    setSelectedProfileId(profile.id);
-    setEmail(profile.email);
-    setPassword('family-archive');
-    setError('');
-    setEmailTouched(false);
-    setView('signin');
-    if (method === 'otp') {
-      setOtpSent(false);
-      setOtpDigits(['', '', '', '']);
-    }
-  };
 
   const finishLogin = (resolvedEmail, profileObj) => {
     try {
@@ -176,7 +128,7 @@ export function Login({ members = [], onLogin }) {
       return;
     }
 
-    finishLogin(email.trim(), activeProfile);
+    finishLogin(email.trim(), matchedMember);
   };
 
   const handleSendOtp = () => {
@@ -231,11 +183,7 @@ export function Login({ members = [], onLogin }) {
       setError('Please enter all 4 digits of the verification code.');
       return;
     }
-    if (entered !== DEMO_OTP) {
-      setError(`Invalid demo code. Use ${DEMO_OTP} to sign in.`);
-      return;
-    }
-    finishLogin(email.trim(), activeProfile);
+    setError('One-time code verification requires connecting your backend authentication API.');
   };
 
   const handleForgotSubmit = (e) => {
@@ -352,7 +300,7 @@ export function Login({ members = [], onLogin }) {
                 <h1 className="font-serif text-3xl text-espresso font-medium">
                   Welcome home, {successName}
                 </h1>
-                <p className="text-sm text-umber">Opening The Verma Family Archive…</p>
+                <p className="text-sm text-umber">Opening your family space…</p>
               </div>
             ) : view === 'forgot' ? (
               <div className="space-y-5">
@@ -372,7 +320,7 @@ export function Login({ members = [], onLogin }) {
                     Reset your password
                   </h1>
                   <p className="text-sm text-umber mt-2">
-                    Enter your family account email and we will prepare a reset link (demo preview).
+                    Enter your account email to prepare a password reset request once connected to your backend.
                   </p>
                 </div>
 
@@ -411,9 +359,8 @@ export function Login({ members = [], onLogin }) {
                   Check your inbox
                 </h1>
                 <p className="text-sm text-umber leading-relaxed">
-                  In a live setup, a password reset link would be sent to{' '}
-                  <strong className="text-espresso">{email}</strong>. For this frontend preview,
-                  you can return and sign in anytime with demo credentials.
+                  Password reset emails for <strong className="text-espresso">{email}</strong> will
+                  be sent once your authentication backend is connected.
                 </p>
                 <Button
                   variant="secondary"
@@ -430,56 +377,11 @@ export function Login({ members = [], onLogin }) {
               <div>
                 <p className="text-xs text-sienna font-medium mb-1.5">Member Sign In</p>
                 <h1 className="font-serif text-3xl text-espresso font-medium">
-                  {activeProfile
-                    ? `Welcome back, ${activeProfile.name.split(' ')[0]}`
-                    : 'Sign in to your archive'}
+                  Sign in to your archive
                 </h1>
-                <p className="text-sm text-umber mt-1.5">
-                  Pick a family profile to auto-fill, or enter your details below.
+                <p className="text-sm text-umber mt-1.5 mb-6">
+                  Enter your account email and password to continue.
                 </p>
-
-                {/* Interactive Quick Family Profile Switcher */}
-                <div className="mt-5 mb-6 grid grid-cols-3 gap-2.5">
-                  {quickProfiles.map((profile) => {
-                    const selected = selectedProfileId === profile.id;
-                    return (
-                      <button
-                        key={profile.id}
-                        type="button"
-                        onClick={() => handleSelectProfile(profile)}
-                        className={`p-2.5 rounded-2xl border text-left transition-all cursor-pointer flex items-center gap-2.5 min-w-0 ${
-                          selected
-                            ? 'bg-apricot/80 border-sienna'
-                            : 'bg-cream border-sand-border hover:border-sand-strong'
-                        }`}
-                      >
-                        {profile.avatarUrl ? (
-                          <img
-                            src={profile.avatarUrl}
-                            alt={profile.name}
-                            referrerPolicy="no-referrer"
-                            className="h-9 w-9 rounded-full object-cover shrink-0 border border-sand-border"
-                          />
-                        ) : (
-                          <span
-                            className="h-9 w-9 rounded-full shrink-0 flex items-center justify-center font-serif text-xs font-medium text-espresso"
-                            style={{ backgroundColor: profile.avatarBg }}
-                          >
-                            {profile.initials}
-                          </span>
-                        )}
-                        <span className="min-w-0 hidden sm:block">
-                          <span className="block text-xs font-medium text-espresso truncate">
-                            {profile.name.split(' ')[0]}
-                          </span>
-                          <span className="block text-[11px] text-taupe truncate">
-                            {profile.relation.split('(')[0].trim()}
-                          </span>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
 
                 {/* Sign-In Method Segmented Switch */}
                 <div className="inline-flex p-1 rounded-xl bg-parchment border border-sand-border mb-5">
@@ -535,7 +437,6 @@ export function Login({ members = [], onLogin }) {
                         onBlur={() => setEmailTouched(true)}
                         onChange={(e) => {
                           setEmail(e.target.value);
-                          setSelectedProfileId('');
                           setError('');
                         }}
                         placeholder="you@example.com"
@@ -649,16 +550,7 @@ export function Login({ members = [], onLogin }) {
                       <div className="space-y-2.5 pt-1">
                         <div className="flex items-center justify-between text-xs">
                           <span className="font-medium text-espresso">Enter 4-digit code</span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setOtpDigits(DEMO_OTP.split(''));
-                              setError('');
-                            }}
-                            className="text-sienna hover:underline cursor-pointer tabular-nums"
-                          >
-                            Auto-fill demo code ({DEMO_OTP})
-                          </button>
+                          <span className="text-taupe">Connect backend to verify</span>
                         </div>
 
                         <div className="flex items-center gap-3">

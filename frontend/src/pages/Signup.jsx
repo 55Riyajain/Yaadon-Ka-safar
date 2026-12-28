@@ -70,7 +70,7 @@ export function Signup({ onSignup }) {
               Begin your family’s archive
             </h1>
             <p className="text-sm text-umber mt-2 mb-7">
-              Set up your local profile first, then name your family space.
+              Create your profile first, then set up your family space.
             </p>
 
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -83,7 +83,7 @@ export function Signup({ onSignup }) {
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g., Riya Verma"
+                  placeholder="Your full name"
                   className="w-full px-4 py-2.5 rounded-xl bg-cream border border-sand-strong text-sm text-espresso placeholder:text-taupe/70 focus:border-sienna outline-none"
                 />
               </div>

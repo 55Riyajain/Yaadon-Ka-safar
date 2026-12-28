@@ -61,7 +61,7 @@ export function CreateFamilySpace({
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g., The Sharma Family Chronicle"
+              placeholder="e.g., Our Family Archive"
               className="w-full px-4 py-2.5 rounded-xl bg-cream border border-sand-strong text-sm text-espresso placeholder:text-taupe/70 focus:border-sienna outline-none"
             />
           </div>
@@ -193,36 +193,42 @@ export function CreateFamilySpace({
 
           <div className="space-y-2">
             <h3 className="font-serif text-lg text-espresso">Existing Spaces</h3>
-            {spaces.map((sp) => {
-              const isActive = sp.id === activeSpaceId;
-              return (
-                <button
-                  key={sp.id}
-                  type="button"
-                  onClick={() => {
-                    onSelectSpace(sp.id);
-                    navigate('/dashboard');
-                  }}
-                  className={`w-full text-left p-4 rounded-xl border transition-colors flex items-center justify-between gap-3 cursor-pointer ${
-                    isActive
-                      ? 'bg-apricot/70 border-sienna/60'
-                      : 'bg-warm-white border-sand-border hover:border-sand-strong'
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <p className="font-medium text-sm text-espresso truncate">{sp.name}</p>
-                    <p className="text-xs text-taupe mt-0.5 truncate tabular-nums">
-                      {sp.roots} · Since {sp.foundedYear}
-                    </p>
-                  </div>
-                  {isActive && (
-                    <span className="h-6 w-6 rounded-full bg-sienna text-warm-white flex items-center justify-center shrink-0">
-                      <Check className="w-3.5 h-3.5" />
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+            {spaces.length === 0 ? (
+              <div className="p-4 rounded-xl bg-warm-white border border-sand-border text-sm text-taupe">
+                No family spaces yet. Create your first one on the left.
+              </div>
+            ) : (
+              spaces.map((sp) => {
+                const isActive = sp.id === activeSpaceId;
+                return (
+                  <button
+                    key={sp.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectSpace(sp.id);
+                      navigate('/dashboard');
+                    }}
+                    className={`w-full text-left p-4 rounded-xl border transition-colors flex items-center justify-between gap-3 cursor-pointer ${
+                      isActive
+                        ? 'bg-apricot/70 border-sienna/60'
+                        : 'bg-warm-white border-sand-border hover:border-sand-strong'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <p className="font-medium text-sm text-espresso truncate">{sp.name}</p>
+                      <p className="text-xs text-taupe mt-0.5 truncate tabular-nums">
+                        {sp.roots} · Since {sp.foundedYear}
+                      </p>
+                    </div>
+                    {isActive && (
+                      <span className="h-6 w-6 rounded-full bg-sienna text-warm-white flex items-center justify-center shrink-0">
+                        <Check className="w-3.5 h-3.5" />
+                      </span>
+                    )}
+                  </button>
+                );
+              })
+            )}
           </div>
         </div>
       </div>

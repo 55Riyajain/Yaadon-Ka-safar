@@ -43,10 +43,10 @@ export function FamilyMembers({ members, memories, spaceName, onAddMember, onSho
       relation: relation.trim() || 'Family Relative',
       generation: gen,
       role,
-      location: location.trim() || 'India',
+      location: location.trim(),
       birthYear: parseInt(birthYear, 10) || 1982,
-      email: email.trim() || 'family@example.com',
-      bio: bio.trim() || 'Connected to share and listen to family memories.',
+      email: email.trim(),
+      bio: bio.trim(),
     });
     setName('');
     setRelation('');
@@ -64,7 +64,7 @@ export function FamilyMembers({ members, memories, spaceName, onAddMember, onSho
             Family Members
           </h1>
           <p className="text-sm sm:text-base text-umber mt-1.5">
-            Profiles and saved memories across <span className="tabular-nums">{members.length}</span> members of {spaceName}.
+            Profiles and saved memories across <span className="tabular-nums">{members.length}</span> members of {spaceName || 'your family space'}.
           </p>
         </div>
 
@@ -97,20 +97,35 @@ export function FamilyMembers({ members, memories, spaceName, onAddMember, onSho
         ))}
       </div>
 
-      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filtered.map((member) => {
-          const memberMemories = memories.filter(
-            (m) => m.memberId === member.id || m.memberName === member.name
-          );
-          return (
-            <FamilyMemberCard
-              key={member.id}
-              member={member}
-              memories={memberMemories}
-            />
-          );
-        })}
-      </div>
+      {members.length === 0 ? (
+        <div className="card-heirloom rounded-2xl py-16 px-6 text-center">
+          <p className="font-serif text-2xl text-espresso">No family members yet</p>
+          <p className="text-sm text-umber mt-2 max-w-md mx-auto">
+            Add relatives to organize recordings and filter stories by storyteller.
+          </p>
+          <div className="mt-6 flex justify-center">
+            <Button variant="primary" size="md" onClick={() => setShowModal(true)}>
+              <UserPlus className="w-4 h-4" />
+              Add First Member
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filtered.map((member) => {
+            const memberMemories = memories.filter(
+              (m) => m.memberId === member.id || m.memberName === member.name
+            );
+            return (
+              <FamilyMemberCard
+                key={member.id}
+                member={member}
+                memories={memberMemories}
+              />
+            );
+          })}
+        </div>
+      )}
 
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-espresso/40 backdrop-blur-[1px]">
@@ -140,7 +155,7 @@ export function FamilyMembers({ members, memories, spaceName, onAddMember, onSho
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g., Sunita Verma"
+                    placeholder="e.g., Full Name"
                     className="w-full px-3.5 py-2 rounded-xl bg-cream border border-sand-strong text-sm text-espresso focus:border-sienna outline-none"
                   />
                 </div>

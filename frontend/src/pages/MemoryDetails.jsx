@@ -149,7 +149,7 @@ export function MemoryDetails({ memories, onToggleFavorite, onDeleteMemory, onSh
             </h1>
           </div>
 
-          {/* Interactive Sample Audio Player */}
+          {/* Interactive Audio Player */}
           {memory.hasAudio && (
             <div className="rounded-2xl bg-parchment border border-sand-border p-5 sm:p-6">
               <div className="flex items-center gap-2 text-sm text-umber mb-4">
@@ -187,7 +187,7 @@ export function MemoryDetails({ memories, onToggleFavorite, onDeleteMemory, onSh
                   </div>
                   <div className="flex justify-between text-xs text-taupe tabular-nums mt-2">
                     <span>{formatDuration(elapsed)}</span>
-                    <span>Sample playback · {formatDuration(maxDuration)}</span>
+                    <span>Audio playback · {formatDuration(maxDuration)}</span>
                   </div>
                 </div>
               </div>
@@ -214,28 +214,30 @@ export function MemoryDetails({ memories, onToggleFavorite, onDeleteMemory, onSh
                     tab === 'transcript' ? 'bg-warm-white text-espresso shadow-xs' : 'text-umber'
                   }`}
                 >
-                  Transcript ({memory.transcript.length})
+                  Transcript ({(memory.transcript || []).length})
                 </button>
               </div>
 
               {tab === 'story' ? (
                 <div className="space-y-5 max-w-[66ch] text-base text-espresso/90 leading-[1.8]">
-                  {(memory.story || [memory.description]).map((para, i) => (
+                  {(memory.story || (memory.description ? [memory.description] : [])).map((para, i) => (
                     <p key={i} className={i === 0 ? 'story-dropcap' : ''}>
                       {para}
                     </p>
                   ))}
-                  <blockquote className="my-7 py-5 border-y border-sand-border font-serif italic text-xl text-chestnut leading-relaxed">
-                    {memory.description}
-                  </blockquote>
+                  {memory.description && (
+                    <blockquote className="my-7 py-5 border-y border-sand-border font-serif italic text-xl text-chestnut leading-relaxed">
+                      {memory.description}
+                    </blockquote>
+                  )}
                 </div>
-              ) : memory.transcript.length === 0 ? (
+              ) : (memory.transcript || []).length === 0 ? (
                 <p className="text-sm text-taupe">
                   No voice transcript is attached to this written memory yet.
                 </p>
               ) : (
                 <div className="divide-y divide-sand-border/80">
-                  {memory.transcript.map((line, idx) => (
+                  {(memory.transcript || []).map((line, idx) => (
                     <div key={idx} className="py-4 first:pt-0 grid grid-cols-[58px_1fr] gap-4">
                       <span className="text-xs font-medium tabular-nums text-sienna pt-1">
                         {line.time}

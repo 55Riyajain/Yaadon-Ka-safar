@@ -19,12 +19,12 @@ export function MemoryLibrary({ memories, members, onToggleFavorite }) {
       if (sortBy === 'favorites' && !m.isFavorite) return false;
       if (!q) return true;
       return (
-        m.title.toLowerCase().includes(q) ||
-        m.description.toLowerCase().includes(q) ||
-        m.memberName.toLowerCase().includes(q) ||
-        m.location.toLowerCase().includes(q) ||
-        m.language.toLowerCase().includes(q) ||
-        String(m.year).includes(q)
+        (m.title || '').toLowerCase().includes(q) ||
+        (m.description || '').toLowerCase().includes(q) ||
+        (m.memberName || '').toLowerCase().includes(q) ||
+        (m.location || '').toLowerCase().includes(q) ||
+        (m.language || '').toLowerCase().includes(q) ||
+        String(m.year || '').includes(q)
       );
     });
 
@@ -37,7 +37,7 @@ export function MemoryLibrary({ memories, members, onToggleFavorite }) {
     () => [
       'All',
       ...Array.from(
-        new Set([...members.map((m) => m.name), ...memories.map((m) => m.memberName)])
+        new Set([...members.map((m) => m.name), ...memories.map((m) => m.memberName)].filter(Boolean))
       ),
     ],
     [members, memories]
@@ -172,7 +172,19 @@ export function MemoryLibrary({ memories, members, onToggleFavorite }) {
         )}
       </div>
 
-      {filtered.length === 0 ? (
+      {memories.length === 0 ? (
+        <div className="card-heirloom rounded-2xl py-16 px-6 text-center">
+          <p className="font-serif text-2xl text-espresso">No memories yet</p>
+          <p className="text-sm text-umber mt-2 max-w-md mx-auto">
+            Your saved voice recordings, transcripts, and stories will appear here once recorded or loaded from your backend.
+          </p>
+          <div className="mt-6 flex justify-center">
+            <Button to="/record" variant="primary" size="md">
+              Record First Memory
+            </Button>
+          </div>
+        </div>
+      ) : filtered.length === 0 ? (
         <div className="card-heirloom rounded-2xl py-16 px-6 text-center">
           <p className="font-serif text-2xl text-espresso">No memories found</p>
           <p className="text-sm text-umber mt-2">
