@@ -1,36 +1,82 @@
+import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.database import Base, engine
-from app.models import ai_assistant as ai_models, family, gallery as gallery_models, memory, photos as photo_models, sarvam as sarvam_models, timeline as timeline_models, user
-from app.routes import ai_assistant, auth, chat, dashboard, family as family_routes, family_tree, gallery, heritage, memories, photos as photo_routes, sarvam, timeline
+from app.models import (
+    ai_assistant as ai_models,
+    family,
+    gallery as gallery_models,
+    memory,
+    photos as photo_models,
+    sarvam as sarvam_models,
+    timeline as timeline_models,
+    user,
+)
+from app.routes import (
+    ai_assistant,
+    auth,
+    chat,
+    dashboard,
+    family as family_routes,
+    family_tree,
+    gallery,
+    heritage,
+    memories,
+    photos as photo_routes,
+    sarvam,
+    timeline,
+)
 from app.utils.config import get_settings
+
+
+# Logging configuration
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 settings = get_settings()
 
-# Project root: yaadon-ka-safar/
+# Project paths
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 FRONTEND_DIST = PROJECT_ROOT / "frontend" / "dist"
+FRONTEND_INDEX = FRONTEND_DIST / "index.html"
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI):
-    Base.metadata.create_all(bind=engine)
+async def lifespan(app: FastAPI):
+    logger.info("Starting Yaadon Ka Safar backend")
+
+    try:
+        Base.metadata.create_all(bind=engine)
+        logger.info("Database tables initialized")
+    except Exception:
+        logger.exception("Database initialization failed")
+        raise
+
+    if not FRONTEND_INDEX.exists():
+        logger.error("Frontend build not found: %s", FRONTEND_INDEX)
+    else:
+        logger.info("Frontend build found: %s", FRONTEND_INDEX)
+
     yield
+
+    logger.info("Shutting down Yaadon Ka Safar backend")
 
 
 app = FastAPI(
     title=settings.APP_NAME,
     version="1.0.0",
-    description="Backend API for Yaadon Ka Safar – Family Memory Companion.",
+    description="Backend API for Yaadon Ka Safar - Family Memory Companion.",
     lifespan=lifespan,
 )
 
+
+# CORS
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
@@ -40,14 +86,22 @@ app.add_middleware(
 )
 
 
+# Error handler
 @app.exception_handler(Exception)
-async def safe_exception_handler(_request: Request, _exc: Exception):
+async def safe_exception_handler(request: Request, exc: Exception):
+    logger.exception(
+        "Unexpected backend error on %s %s",
+        request.method,
+        request.url.path,
+    )
+
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={"detail": "An unexpected server error occurred."},
     )
 
 
+# Health check
 @app.get("/api/health", tags=["Health"])
 def health_check():
     return {
@@ -65,7 +119,7 @@ def health_check():
     }
 
 
-# Existing API routes
+# API routes
 app.include_router(auth.router)
 app.include_router(dashboard.router)
 app.include_router(family_routes.router)
@@ -81,53 +135,58 @@ app.include_router(photo_routes.photos_router)
 app.include_router(photo_routes.albums_router)
 
 
-# Serve React frontend
-if FRONTEND_DIST.exists():
-    assets_dir = FRONTEND_DIST / "assets"
+# Serve frontend assets
+ASSETS_DIR = FRONTEND_DIST / "assets"
 
-    if assets_dir.exists():
-        app.mount(
-            "/assets",
-            StaticFiles(directory=str(assets_dir)),
-            name="frontend-assets",
-        )
+if ASSETS_DIR.is_dir():
+    app.mount(
+        "/assets",
+        StaticFiles(directory=str(ASSETS_DIR)),
+        name="assets",
+    )
 
-    @app.get("/", include_in_schema=False)
-    async def serve_frontend():
-        return FileResponse(FRONTEND_DIST / "index.html")
 
-    @app.get("/{full_path:path}", include_in_schema=False)
-    async def serve_react_pages(full_path: str):
-        # Never send the React page for unknown API endpoints.
-        if full_path == "api" or full_path.startswith("api/"):
-            return JSONResponse(
-                status_code=404,
-                content={"detail": "Not Found"},
-            )
+# Frontend homepage
+@app.get("/", include_in_schema=False)
+async def serve_frontend():
+    if FRONTEND_INDEX.is_file():
+        return FileResponse(str(FRONTEND_INDEX))
 
-        requested_file = (FRONTEND_DIST / full_path).resolve()
+    return JSONResponse(
+        status_code=503,
+        content={"detail": "Frontend build not found. Check the Render build command."},
+    )
 
-        # Serve existing files such as favicon and other public assets.
-        if (
-            requested_file.is_relative_to(FRONTEND_DIST.resolve())
-            and requested_file.is_file()
-        ):
-            return FileResponse(requested_file)
 
-        # Missing asset files should return 404, not index.html.
-        if Path(full_path).suffix:
-            return JSONResponse(
-                status_code=404,
-                content={"detail": "File Not Found"},
-            )
-
-        # React Router fallback for frontend pages.
-        return FileResponse(FRONTEND_DIST / "index.html")
-
-else:
-    @app.get("/", include_in_schema=False)
-    async def frontend_not_built():
+# Serve frontend files and React routes
+@app.get("/{full_path:path}", include_in_schema=False)
+async def serve_frontend_routes(full_path: str):
+    # Do not redirect missing API routes to the frontend
+    if full_path.startswith("api/"):
         return JSONResponse(
-            status_code=503,
-            content={"detail": "Frontend build folder not found."},
+            status_code=404,
+            content={"detail": "API endpoint not found"},
         )
+
+    # Check for an actual file inside frontend/dist
+    requested_file = (FRONTEND_DIST / full_path).resolve()
+
+    try:
+        requested_file.relative_to(FRONTEND_DIST.resolve())
+    except ValueError:
+        return JSONResponse(
+            status_code=404,
+            content={"detail": "File not found"},
+        )
+
+    if requested_file.is_file():
+        return FileResponse(str(requested_file))
+
+    # React single-page application fallback
+    if FRONTEND_INDEX.is_file():
+        return FileResponse(str(FRONTEND_INDEX))
+
+    return JSONResponse(
+        status_code=404,
+        content={"detail": "Frontend page not found"},
+    )
