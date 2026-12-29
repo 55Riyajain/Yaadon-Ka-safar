@@ -1,15 +1,21 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.database import Base, engine
-from app.models import ai_assistant as ai_models, family, gallery as gallery_models, memory, photos as photo_models, sarvam as sarvam_models, timeline as timeline_models, user  # noqa: F401 - register models
+from app.models import ai_assistant as ai_models, family, gallery as gallery_models, memory, photos as photo_models, sarvam as sarvam_models, timeline as timeline_models, user
 from app.routes import ai_assistant, auth, chat, dashboard, family as family_routes, family_tree, gallery, heritage, memories, photos as photo_routes, sarvam, timeline
 from app.utils.config import get_settings
 
 settings = get_settings()
+
+# Project root: yaadon-ka-safar/
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+FRONTEND_DIST = PROJECT_ROOT / "frontend" / "dist"
 
 
 @asynccontextmanager
@@ -59,6 +65,7 @@ def health_check():
     }
 
 
+# Existing API routes
 app.include_router(auth.router)
 app.include_router(dashboard.router)
 app.include_router(family_routes.router)
@@ -73,3 +80,54 @@ app.include_router(gallery.router)
 app.include_router(photo_routes.photos_router)
 app.include_router(photo_routes.albums_router)
 
+
+# Serve React frontend
+if FRONTEND_DIST.exists():
+    assets_dir = FRONTEND_DIST / "assets"
+
+    if assets_dir.exists():
+        app.mount(
+            "/assets",
+            StaticFiles(directory=str(assets_dir)),
+            name="frontend-assets",
+        )
+
+    @app.get("/", include_in_schema=False)
+    async def serve_frontend():
+        return FileResponse(FRONTEND_DIST / "index.html")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def serve_react_pages(full_path: str):
+        # Never send the React page for unknown API endpoints.
+        if full_path == "api" or full_path.startswith("api/"):
+            return JSONResponse(
+                status_code=404,
+                content={"detail": "Not Found"},
+            )
+
+        requested_file = (FRONTEND_DIST / full_path).resolve()
+
+        # Serve existing files such as favicon and other public assets.
+        if (
+            requested_file.is_relative_to(FRONTEND_DIST.resolve())
+            and requested_file.is_file()
+        ):
+            return FileResponse(requested_file)
+
+        # Missing asset files should return 404, not index.html.
+        if Path(full_path).suffix:
+            return JSONResponse(
+                status_code=404,
+                content={"detail": "File Not Found"},
+            )
+
+        # React Router fallback for frontend pages.
+        return FileResponse(FRONTEND_DIST / "index.html")
+
+else:
+    @app.get("/", include_in_schema=False)
+    async def frontend_not_built():
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "Frontend build folder not found."},
+        )
