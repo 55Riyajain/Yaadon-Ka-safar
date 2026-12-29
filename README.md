@@ -1,110 +1,269 @@
 # Yaadon Ka Safar — Family Memory Companion
 
-> *Every voice has a story. Every story deserves to live forever.*
+*Every voice has a story. Every story deserves to live forever.*
 
-A warm, modern, and responsive **React.js** frontend designed to help families record loved ones' voices, preserve written stories and heirloom photographs, explore a chronological family timeline, and rediscover cherished memories across generations.
+A private, multilingual family heritage platform for preserving spoken stories, written memories, heirloom photographs, generational family trees, milestones, and printable keepsake Memory Books—across 11 Indian languages.
 
-![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=white)
-![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&logo=vite&logoColor=white)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
-![React Router](https://img.shields.io/badge/React_Router-7-CA4245?style=flat-square&logo=reactrouter&logoColor=white)
+![React](https://img.shields.io/badge/React-19-231912?style=flat-square&logo=react&logoColor=F6E9DF)
+![Vite](https://img.shields.io/badge/Vite-8-B2572E?style=flat-square&logo=vite&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-594738?style=flat-square&logo=tailwindcss&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.115-3E2719?style=flat-square&logo=fastapi&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.10+-736050?style=flat-square&logo=python&logoColor=white)
+![Languages](https://img.shields.io/badge/Languages-11-B2572E?style=flat-square)
+
+---
+
+## Table of Contents
+
+- [Overview](#overview)
+- [Features](#features)
+- [Supported Languages](#supported-languages)
+- [Tech Stack](#tech-stack)
+- [Project Structure](#project-structure)
+- [Getting Started](#getting-started)
+  - [Prerequisites](#prerequisites)
+  - [1. Frontend Setup](#1-frontend-setup)
+  - [2. Backend Setup](#2-backend-setup)
+  - [Environment Variables](#environment-variables)
+- [Available Scripts](#available-scripts)
+- [Main Backend API Endpoints](#main-backend-api-endpoints)
+- [Local Storage & Fallback Mode](#local-storage--fallback-mode)
+- [Security Notes](#security-notes)
+
+---
+
+## Overview
+
+**Yaadon Ka Safar** brings voice memories, photographs, family relationships, and gentle call reminders together in one calm, private workspace designed for multi-generational families.
+
+- **Single-language UI switching**: Selecting a language in **Profile & Settings** or from the top bar switcher updates the entire interface into one language at a time—no mixed bilingual labels.
+- **Save & Delete controls everywhere**: Every feature includes localized **Save / Saved** and **Delete** actions with inline **Confirm / Cancel** prompts (never browser `alert`/`confirm` popups).
+- **Warm, professional design**: Cream, parchment, espresso, and terracotta heritage palette with crisp hairline borders and clean print styling for keepsake books.
 
 ---
 
 ## Features
 
-- **Warm Heirloom Design** — Cream and beige canvas, chestnut brown and soft orange accents, editorial serif/sans typography (`Fraunces` & `DM Sans`), and responsive layouts for desktop, tablet, and mobile.
-- **Interactive Authentication** — Rotating family memory slideshow on the Login page, quick family profile switcher (**Ananya**, **Dadaji**, **Dadi**), Password and One-Time Code demo login (`2468`), live email validation, Caps Lock detection, Remember Me, and inline Forgot Password flow.
-- **Family Dashboard** — Personalized welcome greeting, total memories & voice duration overview, featured story spotlight, recent memories, and quick action shortcuts.
-- **Voice Memory Recorder** — Memory title, family member selector (or custom name), **Hindi / English** language toggle, visual microphone button with waveform animation, audio preview player, conversation prompts, and sample photo attachment.
-- **Memory Library & Details** — Live search, filter by family member and category, sort options, grid/list toggle, reading prose with drop cap, transcript tab, favorites, copy link, and delete.
-- **Family Timeline** — Chronological milestones grouped by decade with decade filters and ascending/descending sort order.
-- **Ask Your Family History** — Chat-style interface with example questions, simulated answers grounded in sample memories, and clickable links back to source stories.
-- **Family Members & Spaces** — Generation filters, member profiles with their saved memories, invite link copy, add-member modal, and multiple family archive spaces.
-- **Client-Side Persistence** — All edits, new memories, spaces, members, and profile changes persist in `localStorage` with a one-click reset option in Settings.
-
-> **Note:** This repository currently contains the **frontend only** using demonstration data. Backend storage, authentication APIs, and **Sarvam AI** speech/language integration are planned for the next phase.
+| Feature | Route | Description |
+| --- | --- | --- |
+| **Home / Welcome** | `/` · `/welcome` | Public landing page showcasing every platform feature, generational tree preview, life chapters, and privacy overview. |
+| **Family Dashboard** | `/dashboard` | Central overview of archive stats, recent memories, uploaded photos, upcoming events, and quick actions. |
+| **Record a Memory** | `/record` | Record live audio, upload clips, or write stories with transcripts, playback, save, and delete controls. |
+| **Memory Library** | `/library` | Browse, filter, edit, bookmark/save, play, and delete spoken and written family memories. |
+| **Memory Details** | `/memories/:id` | Full view of a memory with audio narration, transcript, linked photos, metadata editing, save, and delete. |
+| **Photo Gallery** | `/gallery` | Preserve heirloom photographs, albums, letters, and time capsules in grid or list view with save and delete actions. |
+| **Memory Book** | `/memory-book` | Curate selected memories and photos chronologically into custom, print-ready keepsake volumes (print or save as PDF). |
+| **Family Tree** | `/members` | Map grandparents, parents, siblings, cousins, and children across generations with photos and relationships. |
+| **Family Timeline** | `/timeline` | Explore family milestones, anniversaries, and recorded memories in chronological order. |
+| **Call Family More** | `/connect` | Track birthdays, call reminders, reunions, and conversation prompts to stay in touch with relatives. |
+| **Ask Family History** | `/ask-history` | Ask grounded questions about your saved family archive and manage saved answers without inventing facts. |
+| **Create Family Space** | `/create-space` | Create separate private spaces for maternal, paternal, or extended branches with automatic draft restoration. |
+| **Profile & Settings** | `/settings` | Manage user profile, family space privacy, app language (11 languages), local data reset, and sign-out. |
 
 ---
 
-## Pages & Routes
+## Supported Languages
 
-| Page | Route | Description |
-| :--- | :--- | :--- |
-| Landing Page | `/` | Hero showcase, how it works, featured stories, and footer |
-| Login Page | `/login` | Interactive sign-in with slideshow, profile switcher, Password & OTP tabs |
-| Signup Page | `/signup` | New account form connected to Create Family Space |
-| Family Dashboard | `/dashboard` | Welcome overview, stats, featured memory, and quick actions |
-| Create Family Space | `/create-space` | Create and switch between private family archives with live preview |
-| Record a Memory | `/record` | Bilingual microphone studio with prompts and audio preview |
-| Memory Library | `/library` | Searchable, filterable archive in grid or list view |
-| Memory Details | `/memories/:id` | Full photo, audio playback, written story, and transcript tabs |
-| Family Timeline | `/timeline` | Memories arranged chronologically by decade |
-| Ask Your Family History | `/ask-history` | Demonstration Q&A chat referencing saved memories |
-| Family Members | `/members` | Relative profiles with generation filters and saved stories |
-| Profile and Settings | `/settings` | Edit profile, language preferences, space settings, and demo reset |
+The interface switches completely to the selected language (synced between the top bar language switcher and **Profile & Settings**):
+
+| Code | Language | Native Name |
+| --- | --- | --- |
+| `en` | English | English |
+| `hi` | Hindi | हिन्दी |
+| `mr` | Marathi | मराठी |
+| `bn` | Bengali | বাংলা |
+| `ta` | Tamil | தமிழ் |
+| `te` | Telugu | తెలుగు |
+| `gu` | Gujarati | ગુજરાતી |
+| `pa` | Punjabi | ਪੰਜਾਬੀ |
+| `kn` | Kannada | ಕನ್ನಡ |
+| `ml` | Malayalam | മലയാളം |
+| `or` | Odia | ଓଡ଼ିଆ |
 
 ---
 
 ## Tech Stack
 
-- **React.js** (JavaScript / JSX)
-- **React Router** (`react-router-dom`)
-- **Tailwind CSS** (v4 with `@tailwindcss/vite`)
-- **Vite**
-- **Lucide React** (icons)
-- **localStorage** (temporary client-side persistence)
+### Frontend
+- **React 19** + **React Router 7**
+- **Vite 8**
+- **Tailwind CSS 4** (`@tailwindcss/vite`)
+- **Lucide React** icons
+- Typography: **Fraunces** (headings) & **DM Sans** (UI/body)
+
+### Backend
+- **Python 3.10+** + **FastAPI**
+- **SQLAlchemy 2** + **PostgreSQL** (`psycopg2-binary`, Supabase)
+- **Supabase Storage** (private bucket with time-limited signed URLs)
+- **JWT Authentication** (`PyJWT`, `bcrypt`)
+- **Sarvam AI** integrations (`Saaras` STT, `Sarvam 105B` LLM, `Mayura` Translate, `Bulbul` TTS, Document AI, and Voice Agents)
 
 ---
 
-## Folder Structure
+## Project Structure
 
 ```text
 yaadon-ka-safar/
-└── frontend/
-    ├── public/
-    │   ├── images/
-    │   └── icons/
-    ├── src/
-    │   ├── assets/
-    │   │   ├── images/
-    │   │   └── icons/
-    │   ├── components/
-    │   │   ├── Button.jsx
-    │   │   ├── FamilyMemberCard.jsx
-    │   │   ├── Footer.jsx
-    │   │   ├── MemoryCard.jsx
-    │   │   ├── Navbar.jsx
-    │   │   ├── Sidebar.jsx
-    │   │   └── TimelineItem.jsx
-    │   ├── data/
-    │   │   ├── familyMembers.js
-    │   │   └── memories.js
-    │   ├── hooks/
-    │   │   └── useMemories.js
-    │   ├── layouts/
-    │   │   └── DashboardLayout.jsx
-    │   ├── pages/
-    │   │   ├── AskFamilyHistory.jsx
-    │   │   ├── CreateFamilySpace.jsx
-    │   │   ├── Dashboard.jsx
-    │   │   ├── FamilyMembers.jsx
-    │   │   ├── FamilyTimeline.jsx
-    │   │   ├── LandingPage.jsx
-    │   │   ├── Login.jsx
-    │   │   ├── MemoryDetails.jsx
-    │   │   ├── MemoryLibrary.jsx
-    │   │   ├── RecordMemory.jsx
-    │   │   ├── Settings.jsx
-    │   │   └── Signup.jsx
-    │   ├── routes/
-    │   │   └── AppRoutes.jsx
-    │   ├── App.css
-    │   ├── App.jsx
-    │   ├── index.css
-    │   └── main.jsx
-    ├── eslint.config.js
-    ├── index.html
-    ├── package.json
-    ├── README.md
-    └── vite.config.js
+├── frontend/                  # React + Vite + Tailwind CSS application
+│   ├── index.html
+│   ├── package.json
+│   ├── vite.config.js
+│   └── src/
+│       ├── components/        # Navbar, Sidebar, Button, MemoryCard, SaveDeleteBar, dashboard widgets
+│       ├── data/              # Seed/demo metadata and image references
+│       ├── hooks/             # useMemories state and localStorage persistence
+│       ├── i18n/              # LanguageContext, translations.js, extraLanguages.js, fullUiPacks.js
+│       ├── layouts/           # DashboardLayout shell
+│       ├── pages/             # All 13 application pages
+│       ├── routes/            # AppRoutes.jsx
+│       ├── services/          # API client helpers
+│       ├── utils/             # Shared formatting & helper utilities
+│       ├── App.jsx
+│       ├── index.css          # Tailwind v4 @theme design tokens and print styles
+│       └── main.jsx
+├── backend/                   # Python FastAPI REST API
+│   ├── .env.example
+│   ├── requirements.txt
+│   ├── supabase/              # Database schema / storage resources
+│   └── app/
+│       ├── models/            # SQLAlchemy models
+│       ├── routes/            # Auth, family, tree, memories, photos, gallery, timeline, chat, sarvam
+│       ├── schemas/           # Pydantic request/response schemas
+│       ├── services/          # Business logic, storage, and Sarvam AI clients
+│       ├── utils/             # Security and helper utilities
+│       ├── database.py
+│       └── main.py
+├── public/                    # Static public assets
+├── package.json               # Root scripts (serves frontend/ on port 3000)
+├── vite.config.ts             # Root Vite configuration
+└── README.md
+```
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+- **Node.js 18+** and `npm`
+- *(Optional, for backend)* **Python 3.10+**, a **Supabase** project (PostgreSQL + private Storage bucket), and a **Sarvam AI** API key
+
+### 1. Frontend Setup
+
+**Option A — Run from project root (serves on port `3000`):**
+
+```bash
+npm install
+npm run dev
+```
+
+Open `http://localhost:3000`.
+
+**Option B — Run standalone inside `frontend/` (default Vite port `5173`):**
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173`.
+
+### 2. Backend Setup
+
+**macOS / Linux:**
+
+```bash
+cd backend
+python3 -m venv venv
+source venv/bin/activate
+pip install --upgrade pip
+pip install -r requirements.txt
+cp .env.example .env
+uvicorn app.main:app --reload --port 8000
+```
+
+**Windows (PowerShell):**
+
+```powershell
+cd backend
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+copy .env.example .env
+uvicorn app.main:app --reload --port 8000
+```
+
+Once running:
+- **Health Check:** `http://127.0.0.1:8000/api/health`
+- **Swagger UI Docs:** `http://127.0.0.1:8000/docs`
+
+See [`backend/README.md`](backend/README.md) for detailed Supabase and Sarvam AI setup notes.
+
+### Environment Variables
+
+Copy `backend/.env.example` to `backend/.env` and configure:
+
+| Variable | Description |
+| --- | --- |
+| `ALLOWED_ORIGINS` | Comma-separated frontend URLs (e.g., `http://localhost:5173,http://localhost:3000`) |
+| `DATABASE_URL` | Supabase PostgreSQL connection string (SSL required) |
+| `JWT_SECRET_KEY` | Strong random secret (32+ chars) for signing auth tokens |
+| `SUPABASE_URL` | Your Supabase project URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-side Supabase service role key (never expose to frontend) |
+| `SUPABASE_STORAGE_BUCKET` | Private bucket name (default: `family-memories`) |
+| `SARVAM_API_KEY` | Server-side Sarvam AI API key for STT, LLM, Translate, and TTS |
+
+Generate a secure JWT secret with:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+---
+
+## Available Scripts
+
+| Scope | Command | Purpose |
+| --- | --- | --- |
+| Root | `npm run dev` | Start Vite dev server on port `3000` (`0.0.0.0`) |
+| Root | `npm run build` | Production build |
+| Root | `npm run preview` | Preview production build |
+| Root | `npm run lint` | Run TypeScript type check (`tsc --noEmit`) |
+| Frontend | `cd frontend && npm run dev` | Start standalone Vite dev server on port `5173` |
+| Frontend | `cd frontend && npm run lint` | Run ESLint across `frontend/` |
+
+---
+
+## Main Backend API Endpoints
+
+| Area | Method | Endpoint |
+| --- | --- | --- |
+| Auth | `POST` | `/api/auth/register` · `/api/auth/login` |
+| Auth | `GET` / `PUT` | `/api/auth/me` |
+| Family | `GET` / `POST` / `PUT` | `/api/families` · `/api/families/me` · `/api/families/{family_id}` |
+| Members | `GET` / `POST` / `PUT` / `DELETE` | `/api/families/{family_id}/members[/{member_id}]` |
+| Memories | `GET` / `POST` / `PUT` / `DELETE` | `/api/memories[/{memory_id}]` |
+| Sarvam STT / LLM / TTS | `POST` | `/api/memories/{memory_id}/transcribe` · `/generate-story` · `/narrate` |
+| Timeline | `GET` | `/api/timeline` |
+| Ask History | `POST` | `/api/chat/ask` |
+| Sarvam AI Suite | `GET` / `POST` / `DELETE` | `/api/sarvam/*` (capabilities, chat, Prism, Saaras, Bulbul, Dictate, Translate, Document AI, Voices, Dubbing, Samvaad) |
+
+---
+
+## Local Storage & Fallback Mode
+
+When running the frontend **without** the FastAPI backend, the app operates smoothly in local browser mode using `localStorage`:
+- Memories, photos, albums, family members, reminders, memory books, saved items, language preference, and space drafts persist locally in the browser.
+- You can clear all local data at any time from **Profile & Settings**.
+- Backend-only AI capabilities (live server transcription, cloud TTS narration, multi-device sync, and server-side grounded Q&A) require the FastAPI backend and configured API keys.
+
+---
+
+## Security Notes
+
+- Never commit `.env` files, API keys, or secrets to Git.
+- Keep `SARVAM_API_KEY`, `SARVAM_VOICE_AGENTS_API_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` strictly on the backend.
+- Keep the Supabase Storage bucket private (`SUPABASE_STORAGE_PUBLIC=false`) so media is delivered through signed URLs.
+- All `/api/sarvam/*` endpoints require a valid JWT bearer token.
