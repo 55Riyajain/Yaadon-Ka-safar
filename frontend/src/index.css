@@ -4,24 +4,34 @@
   --font-serif: "Fraunces", Georgia, "Times New Roman", serif;
   --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
 
-  /* Warm cream, beige, chestnut brown, and soft orange palette */
-  --color-cream: #FBF8F3;
-  --color-parchment: #F3ECE1;
-  --color-linen: #EBE2D4;
+  /* Original warm heritage palette refined for clean, professional clarity */
+  --color-cream: #FAF6F0;
+  --color-parchment: #F3ECE2;
+  --color-linen: #EAE0D2;
   --color-warm-white: #FFFDF9;
-  --color-sand-border: #E3D7C6;
-  --color-sand-strong: #CEBEA8;
+  --color-sand-border: #E4D9C9;
+  --color-sand-strong: #CEBEA9;
 
-  --color-espresso: #2B1F16;
-  --color-umber: #564234;
-  --color-taupe: #7D6857;
-  --color-chestnut: #5B3A29;
-  --color-chestnut-hover: #472D20;
+  --color-espresso: #231912;
+  --color-umber: #594738;
+  --color-taupe: #736050;
+  --color-chestnut: #3E2719;
+  --color-chestnut-hover: #2B1A10;
 
-  --color-sienna: #C46838;
-  --color-sienna-hover: #AE572B;
-  --color-apricot: #F6E5D7;
-  --color-apricot-deep: #EED2BC;
+  --color-sienna: #B2572E;
+  --color-sienna-hover: #954522;
+  --color-apricot: #F6E9DF;
+  --color-apricot-deep: #E6CEBE;
+
+  /* Unified aliases mapped cleanly across all screens */
+  --color-ivory: #FAF6F0;
+  --color-beige: #F3ECE2;
+  --color-beige-border: #E4D9C9;
+  --color-lavender: #B2572E;
+  --color-lavender-hover: #954522;
+  --color-lavender-soft: #F6E9DF;
+  --color-lavender-border: #E6CEBE;
+  --color-plum-ink: #231912;
 }
 
 @layer base {
@@ -52,5 +62,167 @@
   select:focus-visible {
     outline: 2px solid var(--color-sienna);
     outline-offset: 2px;
+  }
+}
+
+/* Keepsake Auth Micro-Interactions */
+@keyframes authFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sealStamp {
+  0% {
+    opacity: 0;
+    transform: scale(1.35) rotate(-8deg);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(0.96) rotate(2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes voicePulse {
+  0%, 100% {
+    transform: scaleY(0.45);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes authShake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20%, 60% {
+    transform: translateX(-6px);
+  }
+  40%, 80% {
+    transform: translateX(6px);
+  }
+}
+
+@keyframes chapterProgress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.auth-panel-enter {
+  animation: authFadeSlide 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.seal-stamp-enter {
+  animation: sealStamp 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.auth-shake {
+  animation: authShake 340ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.chapter-progress-bar {
+  transform-origin: left center;
+  animation: chapterProgress 6000ms linear forwards;
+}
+
+.voice-wave-bar {
+  transform-origin: center;
+  animation: voicePulse 1.1s ease-in-out infinite;
+}
+
+.pass-scene {
+  perspective: 1100px;
+}
+
+.pass-card-3d {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.pass-card-3d.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.pass-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.pass-face-back {
+  transform: rotateY(180deg);
+}
+
+/* Clean Professional Card Surfaces */
+.card-heirloom {
+  background-color: var(--color-warm-white);
+  border: 1px solid var(--color-sand-border);
+  box-shadow: 0 1px 2px rgba(35, 25, 18, 0.04);
+}
+
+.card-heirloom-hover {
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+.card-heirloom-hover:hover {
+  border-color: var(--color-sand-strong);
+  box-shadow: 0 4px 12px rgba(35, 25, 18, 0.05);
+}
+
+.heritage-fade {
+  animation: authFadeSlide 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media print {
+  aside,
+  header,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+
+  body,
+  main {
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .card-heirloom {
+    box-shadow: none !important;
+    border-color: #d7c9b6 !important;
+    break-inside: avoid;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-panel-enter,
+  .seal-stamp-enter,
+  .voice-wave-bar,
+  .auth-shake,
+  .chapter-progress-bar,
+  .heritage-fade {
+    animation: none;
+    transform: none;
+  }
+
+  .pass-card-3d,
+  .card-heirloom-hover {
+    transition: none;
   }
 }

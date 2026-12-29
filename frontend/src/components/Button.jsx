@@ -5,13 +5,13 @@ const VARIANTS = {
   secondary: 'bg-chestnut text-warm-white hover:bg-chestnut-hover border border-transparent',
   outline: 'bg-warm-white text-espresso border border-sand-strong hover:bg-parchment',
   subtle: 'bg-parchment text-umber border border-sand-border hover:bg-linen hover:text-espresso',
-  danger: 'bg-warm-white text-[#9E3524] border border-sand-border hover:bg-[#FBECE9]',
+  danger: 'bg-warm-white text-[#B91C1C] border border-sand-border hover:bg-[#FEF2F2] hover:border-[#FECACA]',
 };
 
 const SIZES = {
-  sm: 'px-3.5 py-1.5 text-xs rounded-lg gap-1.5',
-  md: 'px-4 py-2.5 text-sm rounded-xl gap-2',
-  lg: 'px-6 py-3 text-sm rounded-xl gap-2',
+  sm: 'px-3 py-1.5 text-xs rounded-md gap-1.5',
+  md: 'px-4 py-2 text-sm rounded-lg gap-2',
+  lg: 'px-5 py-2.5 text-sm rounded-lg gap-2',
 };
 
 export function Button({

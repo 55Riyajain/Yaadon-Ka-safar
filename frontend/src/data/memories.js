@@ -1,5 +1,9 @@
 export const MEMORY_CATEGORIES = [
   'Childhood',
+  'Family Events',
+  'Festivals',
+  'Travel',
+  'Wedding',
   'Recipes',
   'Traditions',
   'Journeys',

@@ -1,40 +1,99 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { DashboardLayout } from '../layouts/DashboardLayout';
 import { LandingPage } from '../pages/LandingPage';
-import { Login } from '../pages/Login';
+import { formatNameFromEmail, Login } from '../pages/Login';
 import { Signup } from '../pages/Signup';
 import { Dashboard } from '../pages/Dashboard';
 import { CreateFamilySpace } from '../pages/CreateFamilySpace';
 import { RecordMemory } from '../pages/RecordMemory';
 import { MemoryLibrary } from '../pages/MemoryLibrary';
+import { FamilyGallery } from '../pages/FamilyGallery';
 import { MemoryDetails } from '../pages/MemoryDetails';
 import { FamilyTimeline } from '../pages/FamilyTimeline';
 import { AskFamilyHistory } from '../pages/AskFamilyHistory';
 import { FamilyMembers } from '../pages/FamilyMembers';
+import { CallFamilyMore } from '../pages/CallFamilyMore';
+import { MemoryBook } from '../pages/MemoryBook';
 import { Settings } from '../pages/Settings';
+import { useLanguage } from '../i18n/LanguageContext';
+import { TEST_ACCOUNT } from '../data/familyMembers';
 
 export function AppRoutes({ store }) {
+  const { t } = useLanguage();
+  const handleSignOut = () => {
+    store.signOut();
+    store.showToast(t('common.signedOut'));
+  };
+
   return (
     <Routes>
-      {/* Public pages */}
-      <Route path="/" element={<LandingPage memories={store.memories} />} />
+      {/* Home / Public Landing */}
+      <Route
+        path="/"
+        element={
+          store.isAuthenticated ? (
+            <Navigate to="/dashboard" replace />
+          ) : (
+            <LandingPage
+              memories={store.memories}
+              isAuthenticated={store.isAuthenticated}
+            />
+          )
+        }
+      />
+      <Route
+        path="/welcome"
+        element={
+          <LandingPage
+            memories={store.memories}
+            isAuthenticated={store.isAuthenticated}
+          />
+        }
+      />
       <Route
         path="/login"
         element={
           <Login
+            accounts={store.accounts}
             members={store.members}
             onLogin={(email, profile) => {
-              const nextUser = profile
+              const normalized = (email || '').trim().toLowerCase();
+              const isTestLogin = normalized === TEST_ACCOUNT.email.toLowerCase();
+              if (isTestLogin) {
+                store.switchToAccount({
+                  name: TEST_ACCOUNT.name,
+                  email: TEST_ACCOUNT.email,
+                  relation: TEST_ACCOUNT.relation,
+                  language: TEST_ACCOUNT.language,
+                  location: TEST_ACCOUNT.location,
+                  isTestAccount: true,
+                });
+                store.showToast(
+                  t('common.welcomeBackToast', { name: TEST_ACCOUNT.name.split(' ')[0] })
+                );
+                return;
+              }
+              const matched = profile || store.findAccountByEmail(email);
+              const fallbackName = formatNameFromEmail(email) || email.split('@')[0];
+              const nextUser = matched?.name
                 ? {
-                    ...store.user,
-                    name: profile.name,
-                    email: profile.email,
-                    relation: profile.relation,
-                    location: profile.location,
+                    name: matched.name,
+                    email: matched.email || email,
+                    relation: matched.relation || '',
+                    language: matched.language || 'English',
+                    location: matched.location || '',
                   }
-                : { ...store.user, email, name: store.user.name || email.split('@')[0] };
-              store.updateUser(nextUser);
-              store.showToast(`Welcome back, ${(nextUser.name || 'Friend').split(' ')[0]}`);
+                : {
+                    name: fallbackName,
+                    email,
+                    relation: '',
+                    location: '',
+                    bio: '',
+                  };
+              store.switchToAccount(nextUser);
+              store.showToast(
+                t('common.welcomeBackToast', { name: (nextUser.name || 'Friend').split(' ')[0] })
+              );
             }}
           />
         }
@@ -43,9 +102,38 @@ export function AppRoutes({ store }) {
         path="/signup"
         element={
           <Signup
-            onSignup={(name, email) => {
-              store.updateUser({ ...store.user, name, email });
-              store.showToast(`Welcome, ${name.split(' ')[0]}!`);
+            onSignup={(name, email, meta = {}) => {
+              const cleanName = name.trim();
+              const cleanEmail = email.trim();
+              store.registerAccount({
+                name: cleanName,
+                email: cleanEmail,
+                relation: meta.relation || '',
+                language: meta.language || 'English',
+                location: meta.location || '',
+              });
+              store.switchToAccount({
+                name: cleanName,
+                email: cleanEmail,
+                relation: meta.relation || '',
+                language: meta.language || 'English',
+                location: meta.location || '',
+                bio: '',
+              });
+              store.showToast(t('common.welcomeToast', { name: cleanName.split(' ')[0] }));
+            }}
+            onUseTestAccount={() => {
+              store.switchToAccount({
+                name: TEST_ACCOUNT.name,
+                email: TEST_ACCOUNT.email,
+                relation: TEST_ACCOUNT.relation,
+                language: TEST_ACCOUNT.language,
+                location: TEST_ACCOUNT.location,
+                isTestAccount: true,
+              });
+              store.showToast(
+                t('common.welcomeBackToast', { name: TEST_ACCOUNT.name.split(' ')[0] })
+              );
             }}
           />
         }
@@ -59,7 +147,11 @@ export function AppRoutes({ store }) {
             activeSpace={store.activeSpace}
             onSelectSpace={store.setActiveSpaceId}
             user={store.user}
+            onUpdateUser={store.updateUser}
+            reminders={store.reminders}
+            members={store.members}
             onShowToast={store.showToast}
+            onSignOut={handleSignOut}
           />
         }
       >
@@ -71,7 +163,15 @@ export function AppRoutes({ store }) {
               activeSpace={store.activeSpace}
               memories={store.memories}
               members={store.members}
+              photos={store.photos}
+              reminders={store.reminders}
+              memoryBooks={store.memoryBooks}
               onToggleFavorite={store.toggleFavorite}
+              onToggleBookmark={store.toggleBookmark}
+              onDeleteMemory={store.deleteMemory}
+              onTogglePhotoFavorite={store.togglePhotoFavorite}
+              onDeletePhoto={store.deletePhoto}
+              onShowToast={store.showToast}
             />
           }
         />
@@ -83,6 +183,7 @@ export function AppRoutes({ store }) {
               activeSpaceId={store.activeSpaceId}
               onCreateSpace={store.createSpace}
               onSelectSpace={store.setActiveSpaceId}
+              onShowToast={store.showToast}
             />
           }
         />
@@ -90,9 +191,13 @@ export function AppRoutes({ store }) {
           path="/record"
           element={
             <RecordMemory
+              memories={store.memories}
               members={store.members}
               user={store.user}
               onSaveMemory={store.addMemory}
+              onToggleBookmark={store.toggleBookmark}
+              onDeleteMemory={store.deleteMemory}
+              onShowToast={store.showToast}
             />
           }
         />
@@ -102,7 +207,34 @@ export function AppRoutes({ store }) {
             <MemoryLibrary
               memories={store.memories}
               members={store.members}
+              photos={store.photos}
+              relationships={store.relationships}
               onToggleFavorite={store.toggleFavorite}
+              onToggleBookmark={store.toggleBookmark}
+              onRecordPlay={store.recordMemoryPlay}
+              onUpdateMemory={store.updateMemory}
+              onDeleteMemory={store.deleteMemory}
+              onShowToast={store.showToast}
+            />
+          }
+        />
+        <Route
+          path="/gallery"
+          element={
+            <FamilyGallery
+              photos={store.photos}
+              albums={store.albums}
+              members={store.members}
+              relationships={store.relationships}
+              memories={store.memories}
+              onAddPhoto={store.addPhoto}
+              onUpdatePhoto={store.updatePhoto}
+              onAddAlbum={store.addAlbum}
+              onDeleteAlbum={store.deleteAlbum}
+              onAddMemory={store.addMemory}
+              onToggleFavorite={store.togglePhotoFavorite}
+              onDeletePhoto={store.deletePhoto}
+              onShowToast={store.showToast}
             />
           }
         />
@@ -111,7 +243,12 @@ export function AppRoutes({ store }) {
           element={
             <MemoryDetails
               memories={store.memories}
+              members={store.members}
+              photos={store.photos}
               onToggleFavorite={store.toggleFavorite}
+              onToggleBookmark={store.toggleBookmark}
+              onRecordPlay={store.recordMemoryPlay}
+              onUpdateMemory={store.updateMemory}
               onDeleteMemory={store.deleteMemory}
               onShowToast={store.showToast}
             />
@@ -119,20 +256,73 @@ export function AppRoutes({ store }) {
         />
         <Route
           path="/timeline"
-          element={<FamilyTimeline memories={store.memories} />}
+          element={
+            <FamilyTimeline
+              memories={store.memories}
+              photos={store.photos}
+              members={store.members}
+              user={store.user}
+              onToggleBookmark={store.toggleBookmark}
+              onDeleteMemory={store.deleteMemory}
+              onShowToast={store.showToast}
+            />
+          }
+        />
+        <Route
+          path="/connect"
+          element={
+            <CallFamilyMore
+              members={store.members}
+              reminders={store.reminders}
+              memories={store.memories}
+              photos={store.photos}
+              onAddReminder={store.addReminder}
+              onToggleReminderDone={store.toggleReminderDone}
+              onDeleteReminder={store.deleteReminder}
+              onShowToast={store.showToast}
+            />
+          }
+        />
+        <Route
+          path="/memory-book"
+          element={
+            <MemoryBook
+              books={store.memoryBooks}
+              memories={store.memories}
+              photos={store.photos}
+              spaceName={store.activeSpace?.name || 'Your Family Space'}
+              onCreateBook={store.createMemoryBook}
+              onUpdateBook={store.updateMemoryBook}
+              onDeleteBook={store.deleteMemoryBook}
+              onToggleMemoryInBook={store.toggleMemoryInBook}
+              onTogglePhotoInBook={store.togglePhotoInBook}
+              onShowToast={store.showToast}
+            />
+          }
         />
         <Route
           path="/ask-history"
-          element={<AskFamilyHistory memories={store.memories} />}
+          element={
+            <AskFamilyHistory
+              memories={store.memories}
+              members={store.members}
+              onShowToast={store.showToast}
+            />
+          }
         />
         <Route
           path="/members"
           element={
             <FamilyMembers
               members={store.members}
+              relationships={store.relationships}
               memories={store.memories}
+              photos={store.photos}
               spaceName={store.activeSpace?.name || 'Your Family Space'}
               onAddMember={store.addMember}
+              onDeleteMember={store.deleteMember}
+              onAddRelationship={store.addRelationship}
+              onRemoveRelationship={store.removeRelationship}
               onShowToast={store.showToast}
             />
           }
@@ -145,15 +335,24 @@ export function AppRoutes({ store }) {
               activeSpace={store.activeSpace}
               onUpdateUser={store.updateUser}
               onUpdateSpace={store.updateSpace}
+              onLoadDemoData={
+                store.isTestAccount
+                  ? () => store.loadTestAccountDemoData({ showMessage: true })
+                  : undefined
+              }
               onResetData={store.clearAllData}
               onShowToast={store.showToast}
+              onSignOut={handleSignOut}
             />
           }
         />
       </Route>
 
       {/* Fallback route */}
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route
+        path="*"
+        element={<Navigate to={store.isAuthenticated ? '/dashboard' : '/'} replace />}
+      />
     </Routes>
   );
 }

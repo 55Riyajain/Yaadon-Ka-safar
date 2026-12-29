@@ -1,10 +1,18 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Mic } from 'lucide-react';
+import { SaveDeleteBar } from './SaveDeleteBar';
 
-export function FamilyMemberCard({ member, memories = [] }) {
+export function FamilyMemberCard({
+  member,
+  memories = [],
+  saved = false,
+  onSave,
+  onDelete,
+}) {
   const [imgError, setImgError] = useState(false);
   const showAvatar = Boolean(member.avatarUrl) && !imgError;
+  const firstName = (member.name || 'Member').split(' ')[0];
 
   return (
     <article className="card-heirloom rounded-2xl p-6 flex flex-col gap-5">
@@ -32,12 +40,14 @@ export function FamilyMemberCard({ member, memories = [] }) {
           </h3>
           <p className="text-xs text-sienna font-medium mt-0.5">{member.relation}</p>
           <p className="text-xs text-taupe mt-1 tabular-nums">
-            {member.role} · Born {member.birthYear} · {member.location}
+            {member.role} · Born {member.birthYear}
+            {member.location ? ` · ${member.location}` : ''}
+            {member.language ? ` · ${member.language}` : ''}
           </p>
         </div>
       </div>
 
-      <p className="text-sm text-umber/90 leading-relaxed">{member.bio}</p>
+      {member.bio && <p className="text-sm text-umber/90 leading-relaxed">{member.bio}</p>}
 
       {/* Saved memories belonging to this family member */}
       <div className="pt-4 border-t border-sand-border/80 mt-auto space-y-2.5">
@@ -66,6 +76,25 @@ export function FamilyMemberCard({ member, memories = [] }) {
             ))}
           </ul>
         )}
+
+        <div className="pt-2 border-t border-sand-border/50 space-y-2.5">
+          <Link
+            to={`/record?member=${encodeURIComponent(member.id)}`}
+            onClick={(e) => e.stopPropagation()}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-sienna hover:text-sienna-hover transition-colors"
+          >
+            <Mic className="w-3.5 h-3.5" />
+            Record story for {firstName}
+          </Link>
+          {(onSave || onDelete) && (
+            <SaveDeleteBar
+              compact
+              saved={saved}
+              onSave={onSave}
+              onDelete={onDelete}
+            />
+          )}
+        </div>
       </div>
     </article>
   );
