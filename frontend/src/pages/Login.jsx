@@ -1,141 +1,217 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
+  AlertCircle,
   ArrowLeft,
+  ArrowRight,
   Check,
   ChevronLeft,
   ChevronRight,
   Eye,
   EyeOff,
   KeyRound,
+  Link2,
   Loader2,
   Mail,
+  Pause,
+  Play,
 } from 'lucide-react';
+import { AuthShell, getSuggestedEmail, SoundwaveSignature } from '../components/AuthShell';
 import { Button } from '../components/Button';
-import { FAMILY_IMAGES } from '../data/familyMembers';
+import { FAMILY_IMAGES, TEST_ACCOUNT } from '../data/familyMembers';
 
-const REMEMBER_EMAIL_KEY = 'yaadon_remembered_email';
-const DEMO_OTP = '2468';
+const REMEMBER_EMAIL_KEY = 'yaadon_remembered_email_v2';
+const LEGACY_REMEMBER_EMAIL_KEY = 'yaadon_remembered_email';
+const CHAPTER_DURATION_MS = 6000;
 
-const STORY_SLIDES = [
+const CHAPTERS = [
   {
+    index: '01',
+    label: 'Letters',
     image: FAMILY_IMAGES.weddingAlbum,
     alt: 'Open heirloom family photo album and ribbon-tied letters on warm linen',
-    kicker: 'Varanasi · 1969',
-    quote: '“Keep a jasmine sprig inside this envelope so the room smells like home.”',
-    author: 'From the ribbon-tied railway letters',
+    quote: '“Every handwritten note and quiet photograph holds a voice waiting to be heard again.”',
+    meta: 'Written keepsakes · Audio transcripts',
   },
   {
+    index: '02',
+    label: 'Gatherings',
     image: FAMILY_IMAGES.heroVeranda,
     alt: 'Multi-generational Indian family looking through a vintage photo album on a veranda',
-    kicker: 'Jaipur · 2023',
-    quote: '“When Aarav pointed to the cricket photo, Dadaji remembered a story we had never heard.”',
-    author: 'Sunday afternoon veranda reunion',
+    quote: '“Bring generations together around the stories that shaped your family.”',
+    meta: 'Private family spaces · Shared timeline',
   },
   {
+    index: '03',
+    label: 'Kitchens',
     image: FAMILY_IMAGES.grandmotherKitchen,
     alt: 'Grandmother and granddaughter rolling warm flatbread in a sunlit heritage kitchen',
-    kicker: 'Jaipur · 2024',
-    quote: '“A round roti is never about perfection. It is about the warmth of the kitchen.”',
-    author: 'Kamla Devi Verma (Dadi)',
+    quote: '“Preserve recipes, laughter, and afternoon memories in the voices you love most.”',
+    meta: 'Hindi, English & regional languages',
+  },
+  {
+    index: '04',
+    label: 'Monsoons',
+    image: FAMILY_IMAGES.monsoonChai,
+    alt: 'Warm cups of chai shared on a veranda overlooking monsoon rain',
+    quote: '“Rainy afternoons turn fleeting conversations into stories your children will keep.”',
+    meta: 'Voice recordings · Timeless stories',
   },
 ];
 
-export function Login({ members = [], onLogin }) {
+const SIGN_IN_METHODS = [
+  { id: 'password', label: 'Password', icon: KeyRound },
+  { id: 'otp', label: '6-Digit Code', icon: Mail },
+  { id: 'link', label: 'Email Link', icon: Link2 },
+];
+
+export function formatNameFromEmail(email) {
+  const clean = (email || '').trim().toLowerCase();
+  if (!clean.includes('@')) return '';
+  const localRaw = clean.split('@')[0] || '';
+  const firstSegment = localRaw.split(/[._+-]/)[0] || localRaw;
+  const lettersOnly = firstSegment.replace(/\d+/g, '');
+  if (lettersOnly.length < 2) return '';
+  return lettersOnly.charAt(0).toUpperCase() + lettersOnly.slice(1);
+}
+
+function deriveGreetingName(email, accounts, members) {
+  const clean = email.trim().toLowerCase();
+  if (!clean) return '';
+  const accountMatch = accounts.find((a) => (a.email || '').toLowerCase() === clean);
+  if (accountMatch?.name) return accountMatch.name.trim().split(/\s+/)[0];
+  const memberMatch = members.find((m) => (m.email || '').toLowerCase() === clean);
+  if (memberMatch?.name) return memberMatch.name.trim().split(/\s+/)[0];
+  return formatNameFromEmail(clean);
+}
+
+function getInitials(name, fallback = 'YM') {
+  const parts = (name || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return fallback;
+  return parts
+    .slice(0, 2)
+    .map((p) => p[0])
+    .join('')
+    .toUpperCase();
+}
+
+export function Login({ accounts = [], members = [], onLogin }) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const rawFrom = location.state?.from;
+  const redirectTo =
+    typeof rawFrom === 'string' && rawFrom.startsWith('/') && !rawFrom.startsWith('//')
+      ? rawFrom
+      : '/dashboard';
 
-  // Quick account options pulled from family members
-  const quickProfiles = [
-    members.find((m) => m.id === 'mem-5') || {
-      id: 'mem-5',
-      name: 'Ananya Verma',
-      relation: 'Family Keeper',
-      location: 'Bengaluru, India',
-      email: 'ananya.verma@example.com',
-      initials: 'AV',
-      avatarBg: '#C48B68',
-    },
-    members.find((m) => m.id === 'mem-1') || {
-      id: 'mem-1',
-      name: 'Harishchandra Verma',
-      relation: 'Dadaji',
-      location: 'Jaipur, Rajasthan',
-      email: 'harish.verma@example.com',
-      avatarUrl: FAMILY_IMAGES.grandfatherPortrait,
-      initials: 'HV',
-      avatarBg: '#D8BFA8',
-    },
-    members.find((m) => m.id === 'mem-2') || {
-      id: 'mem-2',
-      name: 'Kamla Devi Verma',
-      relation: 'Dadi',
-      location: 'Jaipur, Rajasthan',
-      email: 'kamla.verma@example.com',
-      avatarUrl: FAMILY_IMAGES.grandmotherKitchen,
-      initials: 'KD',
-      avatarBg: '#C8A586',
-    },
-  ];
+  const [chapterIdx, setChapterIdx] = useState(0);
+  const [reelPaused, setReelPaused] = useState(false);
+  const [imageFailed, setImageFailed] = useState({});
 
-  // Carousel state
-  const [slideIdx, setSlideIdx] = useState(0);
-  const [carouselPaused, setCarouselPaused] = useState(false);
-
-  // Auth flow state: 'signin' | 'forgot' | 'forgot-sent'
+  // 'signin' | 'forgot' | 'forgot-sent' | 'link-sent'
   const [view, setView] = useState('signin');
-  // Method tab: 'password' | 'otp'
+  // 'password' | 'otp' | 'link'
   const [method, setMethod] = useState('password');
 
-  // Form state
-  const [selectedProfileId, setSelectedProfileId] = useState(quickProfiles[0].id);
   const [email, setEmail] = useState(() => {
     try {
-      return window.localStorage.getItem(REMEMBER_EMAIL_KEY) || quickProfiles[0].email;
+      window.localStorage.removeItem(LEGACY_REMEMBER_EMAIL_KEY);
+      return window.localStorage.getItem(REMEMBER_EMAIL_KEY) || '';
     } catch {
-      return quickProfiles[0].email;
+      return '';
     }
   });
-  const [password, setPassword] = useState('family-archive');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [capsLockOn, setCapsLockOn] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [emailTouched, setEmailTouched] = useState(false);
 
-  // OTP state
+  // 6-digit paste-friendly OTP
   const [otpSent, setOtpSent] = useState(false);
-  const [otpDigits, setOtpDigits] = useState(['', '', '', '']);
-  const otpRefs = [useRef(null), useRef(null), useRef(null), useRef(null)];
+  const [otpCooldown, setOtpCooldown] = useState(0);
+  const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', '']);
+  const otpRefs = [
+    useRef(null),
+    useRef(null),
+    useRef(null),
+    useRef(null),
+    useRef(null),
+    useRef(null),
+  ];
+  const passwordInputRef = useRef(null);
 
-  // Feedback state
+  // Live typing wave & validation shake
+  const [isTyping, setIsTyping] = useState(false);
+  const [shakeKey, setShakeKey] = useState(0);
+  const typingTimerRef = useRef(null);
+  const redirectTimerRef = useRef(null);
+
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [successName, setSuccessName] = useState('');
 
-  // Auto-advance memory slideshow when not hovered
   useEffect(() => {
-    if (carouselPaused) return undefined;
+    if (reelPaused) return undefined;
     const timer = window.setInterval(() => {
-      setSlideIdx((prev) => (prev + 1) % STORY_SLIDES.length);
-    }, 5500);
+      setChapterIdx((prev) => (prev + 1) % CHAPTERS.length);
+    }, CHAPTER_DURATION_MS);
     return () => window.clearInterval(timer);
-  }, [carouselPaused]);
+  }, [reelPaused, chapterIdx]);
 
-  const activeProfile =
-    quickProfiles.find((p) => p.id === selectedProfileId) ||
-    quickProfiles.find((p) => p.email.toLowerCase() === email.trim().toLowerCase());
+  useEffect(() => {
+    if (otpCooldown <= 0) return undefined;
+    const timer = window.setInterval(() => {
+      setOtpCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [otpCooldown]);
 
+  useEffect(() => {
+    return () => {
+      if (typingTimerRef.current) window.clearTimeout(typingTimerRef.current);
+      if (redirectTimerRef.current) window.clearTimeout(redirectTimerRef.current);
+    };
+  }, []);
+
+  const triggerShake = (message) => {
+    setError(message);
+    setShakeKey((k) => k + 1);
+  };
+
+  const pulseTyping = () => {
+    setIsTyping(true);
+    if (typingTimerRef.current) window.clearTimeout(typingTimerRef.current);
+    typingTimerRef.current = window.setTimeout(() => setIsTyping(false), 750);
+  };
+
+  const normalizedEmail = email.trim().toLowerCase();
+  const matchedProfile =
+    accounts.find((a) => (a.email || '').toLowerCase() === normalizedEmail) ||
+    members.find((m) => (m.email || '').toLowerCase() === normalizedEmail) ||
+    null;
+  const greetingName = deriveGreetingName(email, accounts, members);
   const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const suggestedEmail = !isEmailValid || email.trim() ? getSuggestedEmail(email) : null;
+  const showSuggestion = Boolean(suggestedEmail && suggestedEmail.toLowerCase() !== normalizedEmail);
 
-  const handleSelectProfile = (profile) => {
-    setSelectedProfileId(profile.id);
-    setEmail(profile.email);
-    setPassword('family-archive');
-    setError('');
-    setEmailTouched(false);
-    setView('signin');
-    if (method === 'otp') {
-      setOtpSent(false);
-      setOtpDigits(['', '', '', '']);
+  const methodIndex = Math.max(
+    0,
+    SIGN_IN_METHODS.findIndex((item) => item.id === method)
+  );
+
+  const goToChapter = (nextIdx) => {
+    const wrapped = (nextIdx + CHAPTERS.length) % CHAPTERS.length;
+    setChapterIdx(wrapped);
+  };
+
+  const handleReelKeyDown = (e) => {
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      goToChapter(chapterIdx + 1);
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      goToChapter(chapterIdx - 1);
     }
   };
 
@@ -152,71 +228,97 @@ export function Login({ members = [], onLogin }) {
 
     setSubmitting(true);
     setError('');
-    const displayName = (profileObj?.name || 'Friend').split(' ')[0];
+    const displayName = (profileObj?.name || greetingName || 'Friend').split(' ')[0];
 
     window.setTimeout(() => {
       setSuccessName(displayName);
       onLogin?.(resolvedEmail, profileObj);
-      window.setTimeout(() => {
-        navigate('/dashboard');
-      }, 450);
-    }, 550);
+      redirectTimerRef.current = window.setTimeout(() => {
+        navigate(redirectTo, { replace: true });
+      }, 950);
+    }, 380);
+  };
+
+  const handleQuickSelectAccount = (account) => {
+    if (!account?.email) return;
+    setEmail(account.email);
+    setEmailTouched(true);
+    setError('');
+    setMethod('password');
+    pulseTyping();
+    window.setTimeout(() => passwordInputRef.current?.focus(), 60);
+  };
+
+  const handleFillTestAccount = (autoSignIn = false) => {
+    setEmail(TEST_ACCOUNT.email);
+    setPassword(TEST_ACCOUNT.password);
+    setEmailTouched(true);
+    setError('');
+    setMethod('password');
+    pulseTyping();
+    if (autoSignIn) {
+      const { password: _unused, ...safeProfile } = TEST_ACCOUNT;
+      finishLogin(TEST_ACCOUNT.email, safeProfile);
+    } else {
+      window.setTimeout(() => passwordInputRef.current?.focus(), 60);
+    }
   };
 
   const handlePasswordSubmit = (e) => {
     e.preventDefault();
     setEmailTouched(true);
-
     if (!isEmailValid) {
-      setError('Please enter a valid email address.');
+      triggerShake('Please enter a valid email address.');
       return;
     }
     if (password.length < 4) {
-      setError('Please enter your password (at least 4 characters).');
+      triggerShake('Please enter your password (at least 4 characters).');
       return;
     }
-
-    finishLogin(email.trim(), activeProfile);
+    finishLogin(email.trim(), matchedProfile);
   };
 
   const handleSendOtp = () => {
     setEmailTouched(true);
     if (!isEmailValid) {
-      setError('Enter a valid email address to receive your one-time code.');
+      triggerShake('Enter a valid email address to request a 6-digit code.');
       return;
     }
+    if (otpSent && otpCooldown > 0) return;
     setError('');
     setOtpSent(true);
-    setOtpDigits(['', '', '', '']);
+    setOtpCooldown(30);
+    setOtpDigits(['', '', '', '', '', '']);
     window.setTimeout(() => otpRefs[0].current?.focus(), 60);
   };
 
   const handleOtpChange = (index, rawValue) => {
+    pulseTyping();
     const clean = rawValue.replace(/\D/g, '');
     if (clean.length > 1) {
-      // Support pasting a 4-digit code
-      const next = ['', '', '', ''];
-      for (let i = 0; i < 4; i += 1) next[i] = clean[i] || '';
+      const next = ['', '', '', '', '', ''];
+      for (let i = 0; i < 6; i += 1) next[i] = clean[i] || '';
       setOtpDigits(next);
       setError('');
-      const focusIdx = Math.min(clean.length - 1, 3);
-      otpRefs[focusIdx].current?.focus();
+      otpRefs[Math.min(clean.length - 1, 5)].current?.focus();
       return;
     }
-
     const next = [...otpDigits];
     next[index] = clean;
     setOtpDigits(next);
     setError('');
-
-    if (clean && index < 3) {
-      otpRefs[index + 1].current?.focus();
-    }
+    if (clean && index < 5) otpRefs[index + 1].current?.focus();
   };
 
   const handleOtpKeyDown = (index, e) => {
     if (e.key === 'Backspace' && !otpDigits[index] && index > 0) {
       otpRefs[index - 1].current?.focus();
+    } else if (e.key === 'ArrowLeft' && index > 0) {
+      e.preventDefault();
+      otpRefs[index - 1].current?.focus();
+    } else if (e.key === 'ArrowRight' && index < 5) {
+      e.preventDefault();
+      otpRefs[index + 1].current?.focus();
     }
   };
 
@@ -227,498 +329,692 @@ export function Login({ members = [], onLogin }) {
       return;
     }
     const entered = otpDigits.join('');
-    if (entered.length < 4) {
-      setError('Please enter all 4 digits of the verification code.');
+    if (entered.length < 6) {
+      triggerShake('Please enter all 6 digits of your verification code.');
       return;
     }
-    if (entered !== DEMO_OTP) {
-      setError(`Invalid demo code. Use ${DEMO_OTP} to sign in.`);
+    triggerShake('Code verification is not available right now. Please sign in with your email and password.');
+  };
+
+  const handleMagicLinkSubmit = (e) => {
+    e.preventDefault();
+    setEmailTouched(true);
+    if (!isEmailValid) {
+      triggerShake('Please enter a valid email address for your sign-in link.');
       return;
     }
-    finishLogin(email.trim(), activeProfile);
+    setError('');
+    setView('link-sent');
   };
 
   const handleForgotSubmit = (e) => {
     e.preventDefault();
     setEmailTouched(true);
     if (!isEmailValid) {
-      setError('Please enter a valid email address so we can send the reset link.');
+      triggerShake('Please enter a valid email address so we can prepare a reset link.');
       return;
     }
     setError('');
     setView('forgot-sent');
   };
 
-  const currentSlide = STORY_SLIDES[slideIdx];
+  const currentChapter = CHAPTERS[chapterIdx];
+  const savedAccounts = accounts.slice(0, 3);
+
+  const leftPanel = (
+    <div
+      tabIndex={0}
+      onKeyDown={handleReelKeyDown}
+      aria-label="Family archive story reel"
+      className="relative flex-1 flex flex-col justify-between p-8 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sienna"
+    >
+      {CHAPTERS.map((chapter, idx) => (
+        <div
+          key={chapter.index}
+          className={`absolute inset-0 transition-opacity duration-700 ${
+            idx === chapterIdx ? 'opacity-100' : 'opacity-0 pointer-events-none'
+          }`}
+        >
+          {imageFailed[chapter.index] ? (
+            <div className="w-full h-full bg-gradient-to-br from-[#472D20] via-[#2B1F16] to-[#1D130D]" />
+          ) : (
+            <img
+              src={chapter.image}
+              alt={chapter.alt}
+              referrerPolicy="no-referrer"
+              onError={() => setImageFailed((prev) => ({ ...prev, [chapter.index]: true }))}
+              className="w-full h-full object-cover"
+            />
+          )}
+        </div>
+      ))}
+      <div className="absolute inset-0 bg-gradient-to-t from-[#1D130D]/92 via-[#1D130D]/35 to-[#1D130D]/45" />
+
+      {/* Top Reel Controls */}
+      <div className="relative z-10 flex items-center justify-between gap-3 text-xs text-warm-white/90">
+        <span className="tabular-nums tracking-wide">
+          {currentChapter.index} / 0{CHAPTERS.length} · {currentChapter.label}
+        </span>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => goToChapter(chapterIdx - 1)}
+            aria-label="Previous chapter"
+            className="h-8 w-8 rounded-full bg-[#1D130D]/45 hover:bg-[#1D130D]/75 border border-warm-white/25 flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setReelPaused((p) => !p)}
+            aria-label={reelPaused ? 'Play story reel' : 'Pause story reel'}
+            className="h-8 w-8 rounded-full bg-[#1D130D]/45 hover:bg-[#1D130D]/75 border border-warm-white/25 flex items-center justify-center transition-colors cursor-pointer"
+          >
+            {reelPaused ? <Play className="w-3.5 h-3.5 ml-0.5" /> : <Pause className="w-3.5 h-3.5" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => goToChapter(chapterIdx + 1)}
+            aria-label="Next chapter"
+            className="h-8 w-8 rounded-full bg-[#1D130D]/45 hover:bg-[#1D130D]/75 border border-warm-white/25 flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Quote & Progress Rail */}
+      <div className="relative z-10 space-y-6 text-warm-white">
+        <blockquote
+          className="font-serif text-2xl leading-snug auth-panel-enter"
+          key={currentChapter.index}
+        >
+          {currentChapter.quote}
+        </blockquote>
+        <p className="text-xs text-warm-white/80">{currentChapter.meta}</p>
+
+        <div
+          className="grid grid-cols-4 gap-2 pt-2 border-t border-warm-white/20"
+          role="tablist"
+          aria-label="Archive chapters"
+        >
+          {CHAPTERS.map((chapter, idx) => {
+            const active = idx === chapterIdx;
+            const past = idx < chapterIdx;
+            return (
+              <button
+                key={chapter.index}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => goToChapter(idx)}
+                className="text-left pt-2.5 group cursor-pointer"
+              >
+                <div className="h-[2px] w-full bg-warm-white/25 overflow-hidden rounded-full mb-2">
+                  {active ? (
+                    <div
+                      key={`${chapter.index}-${reelPaused ? 'paused' : 'play'}`}
+                      className={`h-full bg-warm-white ${reelPaused ? 'w-1/2' : 'chapter-progress-bar'}`}
+                    />
+                  ) : (
+                    <div className={`h-full bg-warm-white/75 ${past ? 'w-full' : 'w-0'}`} />
+                  )}
+                </div>
+                <span
+                  className={`block text-[11px] tabular-nums transition-colors ${
+                    active ? 'text-warm-white' : 'text-warm-white/60 group-hover:text-warm-white/90'
+                  }`}
+                >
+                  {chapter.index}
+                </span>
+                <span
+                  className={`block text-xs font-medium mt-0.5 truncate transition-colors ${
+                    active ? 'text-warm-white' : 'text-warm-white/65 group-hover:text-warm-white/95'
+                  }`}
+                >
+                  {chapter.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+
+  const errorBanner = error ? (
+    <p
+      role="alert"
+      className="flex items-start gap-2 text-xs text-[#9E3524] bg-[#FBECE9] border border-[#EBC6BF] rounded-xl px-3.5 py-2.5"
+    >
+      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+      <span>{error}</span>
+    </p>
+  ) : null;
 
   return (
-    <div className="min-h-screen bg-cream flex flex-col">
-      <header className="h-16 px-5 sm:px-8 border-b border-sand-border flex items-center justify-between bg-cream">
-        <Link
-          to="/"
-          className="inline-flex items-center gap-2 text-sm text-umber hover:text-espresso transition-colors whitespace-nowrap"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Back to Home
-        </Link>
-        <Link to="/" className="font-serif text-xl text-espresso whitespace-nowrap">
-          Yaadon Ka Safar
-        </Link>
-        <Link
-          to="/signup"
-          className="text-sm font-medium text-sienna hover:text-sienna-hover transition-colors whitespace-nowrap hidden sm:inline"
-        >
-          Create Account
-        </Link>
-      </header>
-
-      <main className="flex-1 flex items-center justify-center px-4 sm:px-8 py-8 sm:py-10">
-        <div className="w-full max-w-[1040px] card-heirloom rounded-3xl overflow-hidden grid lg:grid-cols-12 items-stretch">
-          {/* Left Interactive Memory Carousel */}
-          <div
-            className="lg:col-span-5 relative hidden lg:flex flex-col justify-between min-h-[580px] bg-espresso overflow-hidden"
-            onMouseEnter={() => setCarouselPaused(true)}
-            onMouseLeave={() => setCarouselPaused(false)}
-          >
-            {STORY_SLIDES.map((slide, idx) => (
-              <img
-                key={slide.kicker}
-                src={slide.image}
-                alt={slide.alt}
-                referrerPolicy="no-referrer"
-                className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-500 ${
-                  idx === slideIdx ? 'opacity-100' : 'opacity-0 pointer-events-none'
-                }`}
-              />
-            ))}
-
-            <div className="relative z-10 p-6 flex items-center justify-between">
-              <span className="text-xs font-medium text-warm-white/90 drop-shadow-sm tabular-nums">
-                {currentSlide.kicker}
-              </span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSlideIdx((prev) => (prev - 1 + STORY_SLIDES.length) % STORY_SLIDES.length)
-                  }
-                  aria-label="Previous memory photo"
-                  className="h-8 w-8 rounded-full bg-espresso/45 hover:bg-espresso/70 text-warm-white flex items-center justify-center transition-colors cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSlideIdx((prev) => (prev + 1) % STORY_SLIDES.length)}
-                  aria-label="Next memory photo"
-                  className="h-8 w-8 rounded-full bg-espresso/45 hover:bg-espresso/70 text-warm-white flex items-center justify-center transition-colors cursor-pointer"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            <div className="relative z-10 bg-gradient-to-t from-[#1D130D]/92 via-[#1D130D]/55 to-transparent p-8 pt-28 text-warm-white">
-              <p className="font-serif text-xl xl:text-2xl leading-snug">
-                {currentSlide.quote}
-              </p>
-              <p className="text-xs text-warm-white/80 mt-2.5">{currentSlide.author}</p>
-
-              <div className="flex items-center gap-2 mt-5" role="tablist" aria-label="Memory previews">
-                {STORY_SLIDES.map((s, idx) => (
-                  <button
-                    key={s.kicker}
-                    type="button"
-                    role="tab"
-                    aria-selected={idx === slideIdx}
-                    aria-label={`Show story ${idx + 1}`}
-                    onClick={() => setSlideIdx(idx)}
-                    className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                      idx === slideIdx ? 'w-7 bg-warm-white' : 'w-2 bg-warm-white/45 hover:bg-warm-white/75'
-                    }`}
-                  />
-                ))}
-              </div>
-            </div>
+    <AuthShell mode="login" leftPanel={leftPanel}>
+      {successName ? (
+        <div className="py-12 text-center space-y-5 auth-panel-enter">
+          <div className="h-16 w-16 rounded-full bg-sienna text-warm-white mx-auto flex items-center justify-center seal-stamp-enter shadow-md">
+            <Check className="w-8 h-8" />
           </div>
-
-          {/* Right Interactive Sign-In Panel */}
-          <div className="lg:col-span-7 p-6 sm:p-10 lg:p-11 flex flex-col justify-center">
-            {successName ? (
-              <div className="py-12 text-center space-y-4">
-                <div className="h-14 w-14 rounded-full bg-apricot text-sienna mx-auto flex items-center justify-center">
-                  <Check className="w-7 h-7" />
-                </div>
-                <h1 className="font-serif text-3xl text-espresso font-medium">
-                  Welcome home, {successName}
-                </h1>
-                <p className="text-sm text-umber">Opening The Verma Family Archive…</p>
-              </div>
-            ) : view === 'forgot' ? (
-              <div className="space-y-5">
+          <div>
+            <p className="text-xs text-sienna font-medium mb-1">Archive unlocked</p>
+            <h1 className="font-serif text-3xl text-espresso font-medium">
+              Welcome back, {successName}
+            </h1>
+            <p className="text-sm text-umber mt-2">Opening your family space…</p>
+          </div>
+          <Button
+            variant="secondary"
+            size="md"
+            onClick={() => {
+              if (redirectTimerRef.current) window.clearTimeout(redirectTimerRef.current);
+              navigate(redirectTo, { replace: true });
+            }}
+          >
+            Enter now
+            <ArrowRight className="w-4 h-4" />
+          </Button>
+        </div>
+      ) : view === 'forgot' ? (
+        <div className="space-y-5 auth-panel-enter">
+          <button
+            type="button"
+            onClick={() => {
+              setView('signin');
+              setError('');
+            }}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-umber hover:text-espresso cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            Back to sign in
+          </button>
+          <div>
+            <h1 className="font-serif text-3xl text-espresso font-medium">Reset your password</h1>
+            <p className="text-sm text-umber mt-2">
+              Enter your email address and we will prepare a reset link for your account.
+            </p>
+          </div>
+          <form
+            key={shakeKey}
+            onSubmit={handleForgotSubmit}
+            className={`space-y-4 ${error ? 'auth-shake' : ''}`}
+          >
+            <div>
+              <label htmlFor="reset-email" className="block text-sm font-medium text-espresso mb-1.5">
+                Email Address
+              </label>
+              <input
+                id="reset-email"
+                type="email"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setError('');
+                  pulseTyping();
+                }}
+                placeholder="you@example.com"
+                className="w-full px-4 py-2.5 rounded-xl bg-cream border border-sand-strong text-sm text-espresso placeholder:text-taupe/70 focus:border-sienna outline-none"
+              />
+              {showSuggestion && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setView('signin');
-                    setError('');
-                  }}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-umber hover:text-espresso cursor-pointer"
+                  onClick={() => setEmail(suggestedEmail)}
+                  className="mt-1.5 text-xs text-sienna hover:underline cursor-pointer"
                 >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  Back to sign in
+                  Did you mean <strong>{suggestedEmail}</strong>?
                 </button>
-                <div>
-                  <h1 className="font-serif text-3xl text-espresso font-medium">
-                    Reset your password
-                  </h1>
-                  <p className="text-sm text-umber mt-2">
-                    Enter your family account email and we will prepare a reset link (demo preview).
-                  </p>
-                </div>
-
-                <form onSubmit={handleForgotSubmit} className="space-y-4">
-                  <div>
-                    <label htmlFor="reset-email" className="block text-sm font-medium text-espresso mb-1.5">
-                      Email Address
-                    </label>
-                    <input
-                      id="reset-email"
-                      type="email"
-                      value={email}
-                      onChange={(e) => {
-                        setEmail(e.target.value);
-                        setError('');
-                      }}
-                      className="w-full px-4 py-2.5 rounded-xl bg-cream border border-sand-strong text-sm text-espresso focus:border-sienna outline-none"
-                    />
-                  </div>
-                  {error && (
-                    <p className="text-xs text-[#9E3524] bg-[#FBECE9] border border-[#EBC6BF] rounded-xl px-3.5 py-2.5">
-                      {error}
-                    </p>
-                  )}
-                  <Button type="submit" variant="secondary" size="lg" className="w-full">
-                    Send Reset Link
-                  </Button>
-                </form>
-              </div>
-            ) : view === 'forgot-sent' ? (
-              <div className="py-6 space-y-4">
-                <div className="h-12 w-12 rounded-full bg-apricot text-sienna flex items-center justify-center">
-                  <Mail className="w-5 h-5" />
-                </div>
-                <h1 className="font-serif text-3xl text-espresso font-medium">
-                  Check your inbox
-                </h1>
-                <p className="text-sm text-umber leading-relaxed">
-                  In a live setup, a password reset link would be sent to{' '}
-                  <strong className="text-espresso">{email}</strong>. For this frontend preview,
-                  you can return and sign in anytime with demo credentials.
-                </p>
-                <Button
-                  variant="secondary"
-                  size="md"
-                  onClick={() => {
-                    setView('signin');
-                    setError('');
-                  }}
-                >
-                  Return to Sign In
-                </Button>
-              </div>
-            ) : (
-              <div>
-                <p className="text-xs text-sienna font-medium mb-1.5">Member Sign In</p>
-                <h1 className="font-serif text-3xl text-espresso font-medium">
-                  {activeProfile
-                    ? `Welcome back, ${activeProfile.name.split(' ')[0]}`
-                    : 'Sign in to your archive'}
-                </h1>
-                <p className="text-sm text-umber mt-1.5">
-                  Pick a family profile to auto-fill, or enter your details below.
-                </p>
-
-                {/* Interactive Quick Family Profile Switcher */}
-                <div className="mt-5 mb-6 grid grid-cols-3 gap-2.5">
-                  {quickProfiles.map((profile) => {
-                    const selected = selectedProfileId === profile.id;
-                    return (
-                      <button
-                        key={profile.id}
-                        type="button"
-                        onClick={() => handleSelectProfile(profile)}
-                        className={`p-2.5 rounded-2xl border text-left transition-all cursor-pointer flex items-center gap-2.5 min-w-0 ${
-                          selected
-                            ? 'bg-apricot/80 border-sienna'
-                            : 'bg-cream border-sand-border hover:border-sand-strong'
-                        }`}
-                      >
-                        {profile.avatarUrl ? (
-                          <img
-                            src={profile.avatarUrl}
-                            alt={profile.name}
-                            referrerPolicy="no-referrer"
-                            className="h-9 w-9 rounded-full object-cover shrink-0 border border-sand-border"
-                          />
-                        ) : (
-                          <span
-                            className="h-9 w-9 rounded-full shrink-0 flex items-center justify-center font-serif text-xs font-medium text-espresso"
-                            style={{ backgroundColor: profile.avatarBg }}
-                          >
-                            {profile.initials}
-                          </span>
-                        )}
-                        <span className="min-w-0 hidden sm:block">
-                          <span className="block text-xs font-medium text-espresso truncate">
-                            {profile.name.split(' ')[0]}
-                          </span>
-                          <span className="block text-[11px] text-taupe truncate">
-                            {profile.relation.split('(')[0].trim()}
-                          </span>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Sign-In Method Segmented Switch */}
-                <div className="inline-flex p-1 rounded-xl bg-parchment border border-sand-border mb-5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMethod('password');
-                      setError('');
-                    }}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                      method === 'password'
-                        ? 'bg-warm-white text-espresso shadow-xs'
-                        : 'text-umber hover:text-espresso'
-                    }`}
-                  >
-                    <KeyRound className="w-3.5 h-3.5" />
-                    Password
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMethod('otp');
-                      setError('');
-                    }}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                      method === 'otp'
-                        ? 'bg-warm-white text-espresso shadow-xs'
-                        : 'text-umber hover:text-espresso'
-                    }`}
-                  >
-                    <Mail className="w-3.5 h-3.5" />
-                    One-Time Code
-                  </button>
-                </div>
-
-                {method === 'password' ? (
-                  <form onSubmit={handlePasswordSubmit} className="space-y-4">
-                    <div>
-                      <div className="flex items-center justify-between mb-1.5">
-                        <label htmlFor="login-email" className="block text-sm font-medium text-espresso">
-                          Email Address
-                        </label>
-                        {emailTouched && isEmailValid && (
-                          <span className="text-[11px] text-[#4E6B47] inline-flex items-center gap-1">
-                            <Check className="w-3 h-3" /> Valid email
-                          </span>
-                        )}
-                      </div>
-                      <input
-                        id="login-email"
-                        type="email"
-                        value={email}
-                        onBlur={() => setEmailTouched(true)}
-                        onChange={(e) => {
-                          setEmail(e.target.value);
-                          setSelectedProfileId('');
-                          setError('');
-                        }}
-                        placeholder="you@example.com"
-                        className={`w-full px-4 py-2.5 rounded-xl bg-cream border text-sm text-espresso focus:border-sienna outline-none transition-colors ${
-                          emailTouched && !isEmailValid ? 'border-[#B84A39]' : 'border-sand-strong'
-                        }`}
-                      />
-                    </div>
-
-                    <div>
-                      <div className="flex items-center justify-between mb-1.5">
-                        <label htmlFor="login-password" className="block text-sm font-medium text-espresso">
-                          Password
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setView('forgot');
-                            setError('');
-                          }}
-                          className="text-xs text-sienna hover:text-sienna-hover cursor-pointer"
-                        >
-                          Forgot password?
-                        </button>
-                      </div>
-                      <div className="relative">
-                        <input
-                          id="login-password"
-                          type={showPassword ? 'text' : 'password'}
-                          value={password}
-                          onKeyUp={(e) => setCapsLockOn(e.getModifierState('CapsLock'))}
-                          onChange={(e) => {
-                            setPassword(e.target.value);
-                            setError('');
-                          }}
-                          className="w-full px-4 py-2.5 pr-11 rounded-xl bg-cream border border-sand-strong text-sm text-espresso focus:border-sienna outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword((prev) => !prev)}
-                          aria-label={showPassword ? 'Hide password' : 'Show password'}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-taupe hover:text-espresso cursor-pointer"
-                        >
-                          {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                        </button>
-                      </div>
-                      {capsLockOn && (
-                        <p className="text-[11px] text-sienna mt-1">Caps Lock is turned on.</p>
-                      )}
-                    </div>
-
-                    <div className="flex items-center justify-between">
-                      <label className="inline-flex items-center gap-2 text-xs text-umber cursor-pointer select-none">
-                        <input
-                          type="checkbox"
-                          checked={rememberMe}
-                          onChange={(e) => setRememberMe(e.target.checked)}
-                          className="rounded border-sand-strong accent-[#C46838] h-4 w-4 cursor-pointer"
-                        />
-                        Remember my email on this device
-                      </label>
-                    </div>
-
-                    {error && (
-                      <p className="text-xs text-[#9E3524] bg-[#FBECE9] border border-[#EBC6BF] rounded-xl px-3.5 py-2.5">
-                        {error}
-                      </p>
-                    )}
-
-                    <Button
-                      type="submit"
-                      variant="secondary"
-                      size="lg"
-                      disabled={submitting}
-                      className="w-full mt-1"
-                    >
-                      {submitting ? (
-                        <>
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          Opening your family space…
-                        </>
-                      ) : (
-                        'Sign In to Family Space'
-                      )}
-                    </Button>
-                  </form>
-                ) : (
-                  <form onSubmit={handleOtpSubmit} className="space-y-4">
-                    <div>
-                      <label htmlFor="otp-email" className="block text-sm font-medium text-espresso mb-1.5">
-                        Email Address
-                      </label>
-                      <div className="flex gap-2">
-                        <input
-                          id="otp-email"
-                          type="email"
-                          value={email}
-                          onChange={(e) => {
-                            setEmail(e.target.value);
-                            setError('');
-                          }}
-                          className="flex-1 min-w-0 px-4 py-2.5 rounded-xl bg-cream border border-sand-strong text-sm text-espresso focus:border-sienna outline-none"
-                        />
-                        <Button type="button" variant="subtle" size="md" onClick={handleSendOtp}>
-                          {otpSent ? 'Resend' : 'Send Code'}
-                        </Button>
-                      </div>
-                    </div>
-
-                    {otpSent && (
-                      <div className="space-y-2.5 pt-1">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-medium text-espresso">Enter 4-digit code</span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setOtpDigits(DEMO_OTP.split(''));
-                              setError('');
-                            }}
-                            className="text-sienna hover:underline cursor-pointer tabular-nums"
-                          >
-                            Auto-fill demo code ({DEMO_OTP})
-                          </button>
-                        </div>
-
-                        <div className="flex items-center gap-3">
-                          {otpDigits.map((digit, idx) => (
-                            <input
-                              key={idx}
-                              ref={otpRefs[idx]}
-                              type="text"
-                              inputMode="numeric"
-                              maxLength={4}
-                              value={digit}
-                              aria-label={`Code digit ${idx + 1}`}
-                              onChange={(e) => handleOtpChange(idx, e.target.value)}
-                              onKeyDown={(e) => handleOtpKeyDown(idx, e)}
-                              className="w-14 h-14 text-center font-serif text-2xl tabular-nums rounded-2xl bg-cream border border-sand-strong text-espresso focus:border-sienna outline-none"
-                            />
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {error && (
-                      <p className="text-xs text-[#9E3524] bg-[#FBECE9] border border-[#EBC6BF] rounded-xl px-3.5 py-2.5">
-                        {error}
-                      </p>
-                    )}
-
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      size="lg"
-                      disabled={submitting}
-                      className="w-full"
-                    >
-                      {submitting ? (
-                        <>
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          Verifying code…
-                        </>
-                      ) : otpSent ? (
-                        'Verify & Enter Family Space'
-                      ) : (
-                        'Send One-Time Code'
-                      )}
-                    </Button>
-                  </form>
-                )}
-
-                <p className="mt-6 pt-5 border-t border-sand-border text-sm text-taupe">
-                  New to Yaadon Ka Safar?{' '}
-                  <Link to="/signup" className="text-sienna font-medium hover:underline">
-                    Create a family account
-                  </Link>
-                </p>
-              </div>
-            )}
+              )}
+            </div>
+            {errorBanner}
+            <Button type="submit" variant="secondary" size="lg" className="w-full">
+              Prepare Reset Link
+              <ArrowRight className="w-4 h-4" />
+            </Button>
+          </form>
+        </div>
+      ) : view === 'forgot-sent' || view === 'link-sent' ? (
+        <div className="py-8 space-y-5 auth-panel-enter">
+          <div className="h-14 w-14 rounded-full bg-apricot text-sienna flex items-center justify-center seal-stamp-enter">
+            <Mail className="w-6 h-6" />
+          </div>
+          <div>
+            <h1 className="font-serif text-3xl text-espresso font-medium">
+              {view === 'forgot-sent' ? 'Reset request ready' : 'Sign-in link ready'}
+            </h1>
+            <p className="text-sm text-umber leading-relaxed mt-2">
+              {view === 'forgot-sent' ? 'Password reset emails' : 'One-click email sign-in links'} for{' '}
+              <strong className="text-espresso">{email}</strong> is not available right now. Please sign in with your password.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={() => {
+                setView('signin');
+                setMethod('password');
+                setError('');
+              }}
+            >
+              Return to Sign In
+            </Button>
+            <Button
+              variant="subtle"
+              size="md"
+              onClick={() => setView('signin')}
+            >
+              Use another email
+            </Button>
           </div>
         </div>
-      </main>
-    </div>
+      ) : (
+        <div className="space-y-6 auth-panel-enter">
+          <div className="space-y-3">
+            <SoundwaveSignature
+              active={isTyping || submitting}
+              intensity={isTyping ? 0.92 : isEmailValid ? 0.62 : 0.35}
+              label={
+                isTyping
+                  ? 'Typing…'
+                  : matchedProfile
+                    ? `Recognized ${matchedProfile.name || greetingName}`
+                    : isEmailValid
+                      ? 'Ready to sign in'
+                      : 'Choose how you want to sign in'
+              }
+            />
+            <div>
+              <h1 className="font-serif text-3xl sm:text-4xl text-espresso font-medium leading-tight">
+                {greetingName ? `Welcome back, ${greetingName}` : 'Welcome back'}
+              </h1>
+              <p className="text-sm text-umber mt-1.5">
+                Pick up right where your family left off.
+              </p>
+            </div>
+          </div>
+
+          {/* Saved family accounts quick-select (shown only when real saved accounts exist) */}
+          {savedAccounts.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-xs text-taupe">Saved on this device</p>
+              <div className="grid sm:grid-cols-2 gap-2">
+                {savedAccounts.map((acc) => {
+                  const selected = (acc.email || '').toLowerCase() === normalizedEmail;
+                  return (
+                    <button
+                      key={acc.email}
+                      type="button"
+                      onClick={() => handleQuickSelectAccount(acc)}
+                      className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                        selected
+                          ? 'bg-apricot/70 border-sienna text-espresso'
+                          : 'bg-cream border-sand-border hover:border-sand-strong text-espresso'
+                      }`}
+                    >
+                      <span className="h-8 w-8 rounded-full bg-chestnut text-warm-white font-serif text-xs font-medium flex items-center justify-center shrink-0">
+                        {getInitials(acc.name || acc.email)}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-xs font-medium truncate">
+                          {acc.name || formatNameFromEmail(acc.email) || 'Member'}
+                          {acc.isTestAccount ? ' · Test' : ''}
+                        </span>
+                        <span className="block text-[11px] text-taupe truncate">{acc.email}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Ready-to-use Test Account helper */}
+          <div className="rounded-xl bg-parchment/75 border border-sand-border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-espresso">Test account ready</p>
+              <p className="text-[11px] text-umber truncate tabular-nums mt-0.5">
+                {TEST_ACCOUNT.email} · {TEST_ACCOUNT.password}
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => handleFillTestAccount(false)}
+                className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-sand-strong text-espresso bg-warm-white hover:bg-cream transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Fill
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => handleFillTestAccount(true)}
+                className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-chestnut text-warm-white hover:bg-chestnut-hover transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Sign in as test
+              </button>
+            </div>
+          </div>
+
+          {/* Sliding 3-Way Sign-In Method Switch */}
+          <div
+            className="relative grid grid-cols-3 p-1 rounded-xl bg-parchment border border-sand-border"
+            role="tablist"
+            aria-label="Sign-in method"
+          >
+            <span
+              aria-hidden="true"
+              className="absolute top-1 bottom-1 left-1 w-[calc(33.333%-2.67px)] rounded-lg bg-warm-white shadow-xs transition-transform duration-200 ease-out"
+              style={{ transform: `translateX(${methodIndex * 100}%)` }}
+            />
+            {SIGN_IN_METHODS.map(({ id, label, icon: Icon }) => {
+              const active = method === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => {
+                    setMethod(id);
+                    setError('');
+                  }}
+                  className={`relative z-10 inline-flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                    active ? 'text-espresso' : 'text-umber hover:text-espresso'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {method === 'password' && (
+            <form
+              key={`pw-${shakeKey}`}
+              onSubmit={handlePasswordSubmit}
+              className={`space-y-4 auth-panel-enter ${error ? 'auth-shake' : ''}`}
+            >
+              <div>
+                <div className="flex items-center justify-between mb-1.5 gap-2">
+                  <label htmlFor="login-email" className="block text-sm font-medium text-espresso">
+                    Email Address
+                  </label>
+                  <div className="flex items-center gap-3">
+                    {email && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEmail('');
+                          setPassword('');
+                          setEmailTouched(false);
+                          setError('');
+                          try {
+                            window.localStorage.removeItem(REMEMBER_EMAIL_KEY);
+                          } catch {
+                            // Ignore
+                          }
+                        }}
+                        className="text-xs text-taupe hover:text-espresso cursor-pointer whitespace-nowrap"
+                      >
+                        Not you? Clear
+                      </button>
+                    )}
+                    {emailTouched && isEmailValid && (
+                      <span className="text-xs text-[#4E6B47] inline-flex items-center gap-1 whitespace-nowrap">
+                        <Check className="w-3.5 h-3.5" /> Valid email
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <input
+                  id="login-email"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onBlur={() => setEmailTouched(true)}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    setError('');
+                    pulseTyping();
+                  }}
+                  placeholder="you@example.com"
+                  className={`w-full px-4 py-2.5 rounded-xl bg-cream border text-sm text-espresso placeholder:text-taupe/70 focus:border-sienna outline-none transition-colors ${
+                    emailTouched && !isEmailValid ? 'border-[#B84A39]' : 'border-sand-strong'
+                  }`}
+                />
+                {showSuggestion && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEmail(suggestedEmail);
+                      setError('');
+                    }}
+                    className="mt-1.5 text-xs text-sienna hover:underline cursor-pointer"
+                  >
+                    Did you mean <strong>{suggestedEmail}</strong>? Tap to fix
+                  </button>
+                )}
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label htmlFor="login-password" className="block text-sm font-medium text-espresso">
+                    Password
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setView('forgot');
+                      setError('');
+                    }}
+                    className="text-xs text-sienna hover:underline cursor-pointer"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+                <div className="relative">
+                  <input
+                    ref={passwordInputRef}
+                    id="login-password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    value={password}
+                    onKeyUp={(e) => setCapsLockOn(e.getModifierState('CapsLock'))}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      setError('');
+                      pulseTyping();
+                    }}
+                    placeholder="Enter your password"
+                    className="w-full px-4 py-2.5 pr-11 rounded-xl bg-cream border border-sand-strong text-sm text-espresso placeholder:text-taupe/70 focus:border-sienna outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-taupe hover:text-espresso cursor-pointer p-1"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                {capsLockOn && (
+                  <p className="inline-flex items-center gap-1.5 text-xs text-sienna mt-1.5">
+                    <AlertCircle className="w-3.5 h-3.5" />
+                    Caps Lock is turned on.
+                  </p>
+                )}
+              </div>
+
+              <label className="inline-flex items-center gap-2 text-xs text-umber cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="rounded border-sand-strong accent-[#C46838] h-4 w-4 cursor-pointer"
+                />
+                Remember my email on this device
+              </label>
+
+              {errorBanner}
+
+              <Button type="submit" variant="primary" size="lg" disabled={submitting} className="w-full">
+                {submitting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Signing in…
+                  </>
+                ) : (
+                  <>
+                    Sign In
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
+              </Button>
+            </form>
+          )}
+
+          {method === 'otp' && (
+            <form
+              key={`otp-${shakeKey}`}
+              onSubmit={handleOtpSubmit}
+              className={`space-y-4 auth-panel-enter ${error ? 'auth-shake' : ''}`}
+            >
+              <div>
+                <label htmlFor="otp-email" className="block text-sm font-medium text-espresso mb-1.5">
+                  Email Address
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    id="otp-email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      setError('');
+                      pulseTyping();
+                    }}
+                    placeholder="you@example.com"
+                    className="flex-1 min-w-0 px-4 py-2.5 rounded-xl bg-cream border border-sand-strong text-sm text-espresso placeholder:text-taupe/70 focus:border-sienna outline-none"
+                  />
+                  <Button
+                    type="button"
+                    variant="subtle"
+                    size="md"
+                    disabled={otpSent && otpCooldown > 0}
+                    onClick={handleSendOtp}
+                  >
+                    {!otpSent ? 'Send Code' : otpCooldown > 0 ? `Resend (${otpCooldown}s)` : 'Resend'}
+                  </Button>
+                </div>
+                {showSuggestion && (
+                  <button
+                    type="button"
+                    onClick={() => setEmail(suggestedEmail)}
+                    className="mt-1.5 text-xs text-sienna hover:underline cursor-pointer"
+                  >
+                    Did you mean <strong>{suggestedEmail}</strong>?
+                  </button>
+                )}
+              </div>
+
+              {otpSent && (
+                <div className="space-y-2.5 pt-1 auth-panel-enter">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-espresso">Enter 6-digit verification code</span>
+                    <span className="text-taupe">Paste & arrow keys supported</span>
+                  </div>
+                  <div className="grid grid-cols-6 gap-2 sm:gap-2.5">
+                    {otpDigits.map((digit, idx) => (
+                      <input
+                        key={idx}
+                        ref={otpRefs[idx]}
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={digit}
+                        aria-label={`Code digit ${idx + 1}`}
+                        onChange={(e) => handleOtpChange(idx, e.target.value)}
+                        onKeyDown={(e) => handleOtpKeyDown(idx, e)}
+                        className={`h-12 sm:h-14 text-center font-serif text-xl sm:text-2xl tabular-nums rounded-xl border text-espresso focus:border-sienna outline-none transition-colors ${
+                          digit
+                            ? 'bg-apricot/45 border-sienna'
+                            : 'bg-cream border-sand-strong'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <p className="text-xs text-taupe">
+                    Enter the 6-digit code sent to your email address.
+                  </p>
+                </div>
+              )}
+
+              {errorBanner}
+
+              <Button type="submit" variant="primary" size="lg" className="w-full">
+                {otpSent ? 'Verify Code' : 'Request 6-Digit Code'}
+                <ArrowRight className="w-4 h-4" />
+              </Button>
+            </form>
+          )}
+
+          {method === 'link' && (
+            <form
+              key={`link-${shakeKey}`}
+              onSubmit={handleMagicLinkSubmit}
+              className={`space-y-4 auth-panel-enter ${error ? 'auth-shake' : ''}`}
+            >
+              <p className="text-sm text-umber leading-relaxed">
+                Skip typing a password — request a one-time sign-in link sent straight to your inbox when your email service is connected.
+              </p>
+              <div>
+                <label htmlFor="link-email" className="block text-sm font-medium text-espresso mb-1.5">
+                  Email Address
+                </label>
+                <input
+                  id="link-email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    setError('');
+                    pulseTyping();
+                  }}
+                  placeholder="you@example.com"
+                  className="w-full px-4 py-2.5 rounded-xl bg-cream border border-sand-strong text-sm text-espresso placeholder:text-taupe/70 focus:border-sienna outline-none"
+                />
+                {showSuggestion && (
+                  <button
+                    type="button"
+                    onClick={() => setEmail(suggestedEmail)}
+                    className="mt-1.5 text-xs text-sienna hover:underline cursor-pointer"
+                  >
+                    Did you mean <strong>{suggestedEmail}</strong>?
+                  </button>
+                )}
+              </div>
+              {errorBanner}
+              <Button type="submit" variant="secondary" size="lg" className="w-full">
+                Send Sign-In Link
+                <ArrowRight className="w-4 h-4" />
+              </Button>
+            </form>
+          )}
+
+          <p className="pt-5 border-t border-sand-border/80 text-sm text-taupe">
+            New to Yaadon Ka Safar?{' '}
+            <Link to="/signup" className="text-sienna font-medium hover:underline">
+              Create your family archive
+            </Link>
+          </p>
+        </div>
+      )}
+    </AuthShell>
   );
 }
 

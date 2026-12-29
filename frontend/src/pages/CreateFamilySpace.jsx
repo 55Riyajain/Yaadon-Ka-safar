@@ -2,22 +2,69 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, FolderHeart, Lock, Users } from 'lucide-react';
 import { Button } from '../components/Button';
+import { SaveDeleteBar } from '../components/SaveDeleteBar';
+import { useLanguage } from '../i18n/LanguageContext';
 import { FAMILY_IMAGES } from '../data/familyMembers';
+
+const SPACE_DRAFT_KEY = 'yaadon_space_draft_v1';
+
+function loadSpaceDraft() {
+  try {
+    const raw = localStorage.getItem(SPACE_DRAFT_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
 
 export function CreateFamilySpace({
   spaces,
   activeSpaceId,
   onCreateSpace,
   onSelectSpace,
+  onShowToast,
 }) {
+  const { t } = useLanguage();
   const navigate = useNavigate();
-  const [name, setName] = useState('');
-  const [tagline, setTagline] = useState('');
-  const [roots, setRoots] = useState('');
-  const [foundedYear, setFoundedYear] = useState('1960');
-  const [privacy, setPrivacy] = useState('Private Family Circle');
-  const [description, setDescription] = useState('');
+  const initialDraft = loadSpaceDraft();
+  const [draftSaved, setDraftSaved] = useState(Boolean(initialDraft));
+  const [name, setName] = useState(initialDraft?.name || '');
+  const [tagline, setTagline] = useState(initialDraft?.tagline || '');
+  const [roots, setRoots] = useState(initialDraft?.roots || '');
+  const [foundedYear, setFoundedYear] = useState(initialDraft?.foundedYear || '1960');
+  const [privacy, setPrivacy] = useState(initialDraft?.privacy || 'Private Family Circle');
+  const [description, setDescription] = useState(initialDraft?.description || '');
   const [error, setError] = useState('');
+
+  const handleSaveDraft = () => {
+    try {
+      localStorage.setItem(
+        SPACE_DRAFT_KEY,
+        JSON.stringify({ name, tagline, roots, foundedYear, privacy, description })
+      );
+      setDraftSaved(true);
+      onShowToast?.(t('common.savedNotice'));
+    } catch {
+      // Ignore storage quota errors
+    }
+  };
+
+  const handleClearDraft = () => {
+    setName('');
+    setTagline('');
+    setRoots('');
+    setFoundedYear('1960');
+    setPrivacy('Private Family Circle');
+    setDescription('');
+    setError('');
+    setDraftSaved(false);
+    try {
+      localStorage.removeItem(SPACE_DRAFT_KEY);
+    } catch {
+      // Ignore storage quota errors
+    }
+    onShowToast?.(t('common.delete'));
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -36,6 +83,11 @@ export function CreateFamilySpace({
         description.trim() ||
         'A warm private archive for grandparents’ voices, handwritten recipes, and family milestones.',
     });
+    try {
+      localStorage.removeItem(SPACE_DRAFT_KEY);
+    } catch {
+      // Ignore storage quota errors
+    }
     navigate('/dashboard');
   };
 
@@ -61,7 +113,7 @@ export function CreateFamilySpace({
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g., The Sharma Family Chronicle"
+              placeholder="e.g., Our Family Archive"
               className="w-full px-4 py-2.5 rounded-xl bg-cream border border-sand-strong text-sm text-espresso placeholder:text-taupe/70 focus:border-sienna outline-none"
             />
           </div>
@@ -159,10 +211,18 @@ export function CreateFamilySpace({
             </p>
           )}
 
-          <div className="pt-2">
+          <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
             <Button type="submit" variant="secondary" size="md">
               Create & Open Space
             </Button>
+            <SaveDeleteBar
+              saved={draftSaved}
+              onSave={handleSaveDraft}
+              onDelete={handleClearDraft}
+              saveLabel={t('common.save')}
+              savedLabel={t('common.saved')}
+              deleteLabel={t('common.delete')}
+            />
           </div>
         </form>
 
@@ -193,36 +253,42 @@ export function CreateFamilySpace({
 
           <div className="space-y-2">
             <h3 className="font-serif text-lg text-espresso">Existing Spaces</h3>
-            {spaces.map((sp) => {
-              const isActive = sp.id === activeSpaceId;
-              return (
-                <button
-                  key={sp.id}
-                  type="button"
-                  onClick={() => {
-                    onSelectSpace(sp.id);
-                    navigate('/dashboard');
-                  }}
-                  className={`w-full text-left p-4 rounded-xl border transition-colors flex items-center justify-between gap-3 cursor-pointer ${
-                    isActive
-                      ? 'bg-apricot/70 border-sienna/60'
-                      : 'bg-warm-white border-sand-border hover:border-sand-strong'
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <p className="font-medium text-sm text-espresso truncate">{sp.name}</p>
-                    <p className="text-xs text-taupe mt-0.5 truncate tabular-nums">
-                      {sp.roots} · Since {sp.foundedYear}
-                    </p>
-                  </div>
-                  {isActive && (
-                    <span className="h-6 w-6 rounded-full bg-sienna text-warm-white flex items-center justify-center shrink-0">
-                      <Check className="w-3.5 h-3.5" />
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+            {spaces.length === 0 ? (
+              <div className="p-4 rounded-xl bg-warm-white border border-sand-border text-sm text-taupe">
+                No family spaces yet. Create your first one on the left.
+              </div>
+            ) : (
+              spaces.map((sp) => {
+                const isActive = sp.id === activeSpaceId;
+                return (
+                  <button
+                    key={sp.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectSpace(sp.id);
+                      navigate('/dashboard');
+                    }}
+                    className={`w-full text-left p-4 rounded-xl border transition-colors flex items-center justify-between gap-3 cursor-pointer ${
+                      isActive
+                        ? 'bg-apricot/70 border-sienna/60'
+                        : 'bg-warm-white border-sand-border hover:border-sand-strong'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <p className="font-medium text-sm text-espresso truncate">{sp.name}</p>
+                      <p className="text-xs text-taupe mt-0.5 truncate tabular-nums">
+                        {sp.roots} · Since {sp.foundedYear}
+                      </p>
+                    </div>
+                    {isActive && (
+                      <span className="h-6 w-6 rounded-full bg-sienna text-warm-white flex items-center justify-center shrink-0">
+                        <Check className="w-3.5 h-3.5" />
+                      </span>
+                    )}
+                  </button>
+                );
+              })
+            )}
           </div>
         </div>
       </div>

@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Mic } from 'lucide-react';
 import { formatDuration } from '../data/memories';
+import { SaveDeleteBar } from './SaveDeleteBar';
 
-export function TimelineItem({ memory }) {
+export function TimelineItem({ memory, saved = false, onSave, onDelete }) {
   const [imgError, setImgError] = useState(false);
   const showImage = Boolean(memory.imageUrl) && !imgError;
 
@@ -67,6 +68,15 @@ export function TimelineItem({ memory }) {
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
+        {(onSave || onDelete) && (
+          <SaveDeleteBar
+            compact
+            saved={saved}
+            onSave={onSave}
+            onDelete={onDelete}
+            className="pt-2 border-t border-sand-border/60"
+          />
+        )}
       </div>
     </article>
   );

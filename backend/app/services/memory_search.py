@@ -55,31 +55,45 @@ def search_relevant_memories(
             Memory.generated_story.ilike(pattern),
             Memory.location.ilike(pattern),
             Memory.category.ilike(pattern),
+            Memory.ai_category.ilike(pattern),
+            Memory.ai_tags.ilike(pattern),
             FamilyMember.name.ilike(pattern),
             FamilyMember.relation.ilike(pattern),
         ])
 
     candidates = query.filter(or_(*conditions)).all()
+    normalized_question = " ".join(question.lower().split())
 
     scored: List[Tuple[Memory, int]] = []
     for mem in candidates:
         title_text = (mem.title or "").lower()
+        meta_text = " ".join([
+            mem.category or "",
+            mem.ai_category or "",
+            mem.ai_tags or "",
+            mem.location or "",
+            mem.family_member.name if mem.family_member else "",
+            mem.family_member.relation if mem.family_member else "",
+        ]).lower()
         body_text = " ".join([
             mem.description or "",
             mem.transcript or "",
             mem.generated_story or "",
-            mem.location or "",
-            mem.category or "",
-            mem.family_member.name if mem.family_member else "",
-            mem.family_member.relation if mem.family_member else "",
         ]).lower()
 
         score = 0
+        if len(normalized_question) >= 6 and (
+            normalized_question in title_text or normalized_question in body_text
+        ):
+            score += 6
+
         for kw in keywords:
             if kw in title_text:
                 score += 4
+            if kw in meta_text:
+                score += 3
             if kw in body_text:
-                score += 2
+                score += min(body_text.count(kw), 3) + 1
         if score > 0:
             scored.append((mem, score))
 
