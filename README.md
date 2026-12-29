@@ -203,23 +203,31 @@ See [`backend/README.md`](backend/README.md) for detailed Supabase and Sarvam AI
 
 ### Environment Variables
 
-Copy `backend/.env.example` to `backend/.env` and configure:
+All **secret API keys** go strictly in **`backend/.env`** (never inside `frontend/` code, and never commit `.env` to Git):
 
-| Variable | Description |
-| --- | --- |
-| `ALLOWED_ORIGINS` | Comma-separated frontend URLs (e.g., `http://localhost:5173,http://localhost:3000`) |
-| `DATABASE_URL` | Supabase PostgreSQL connection string (SSL required) |
-| `JWT_SECRET_KEY` | Strong random secret (32+ chars) for signing auth tokens |
-| `SUPABASE_URL` | Your Supabase project URL |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server-side Supabase service role key (never expose to frontend) |
-| `SUPABASE_STORAGE_BUCKET` | Private bucket name (default: `family-memories`) |
-| `SARVAM_API_KEY` | Server-side Sarvam AI API key for STT, LLM, Translate, and TTS |
+1. Copy `backend/.env.example` to `backend/.env`.
+2. Fill in your backend credentials:
+
+| Variable | File | Description |
+| --- | --- | --- |
+| `ALLOWED_ORIGINS` | `backend/.env` | Comma-separated frontend URLs (e.g., `http://localhost:5173,http://localhost:3000`) |
+| `DATABASE_URL` | `backend/.env` | Supabase PostgreSQL connection string (SSL required) |
+| `JWT_SECRET_KEY` | `backend/.env` | Strong random secret (32+ chars) for signing auth tokens |
+| `SUPABASE_URL` | `backend/.env` | Your Supabase project URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | `backend/.env` | Server-side Supabase service role key (never expose to frontend) |
+| `SUPABASE_STORAGE_BUCKET` | `backend/.env` | Private bucket name (default: `family-memories`) |
+| `SARVAM_API_KEY` | `backend/.env` | Server-side Sarvam AI API key for STT, LLM, Translate, and TTS |
+| `SARVAM_VOICE_AGENTS_API_KEY` | `backend/.env` | Optional Sarvam Voice Agents / Samvaad key (with `SARVAM_ORG_ID` and `SARVAM_WORKSPACE_ID`) |
+| `BACKEND_URL` | root `.env` | Local Vite `/api` proxy target (default: `http://127.0.0.1:8000`) |
+| `VITE_API_BASE_URL` | root or `frontend/.env` | Hosted backend URL when running frontend separately (leave empty for local proxy) |
 
 Generate a secure JWT secret with:
 
 ```bash
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
+
+*(Note: `GEMINI_API_KEY` in root `.env.example` is only a default platform placeholder; this app routes AI features through Sarvam AI on the backend.)*
 
 ---
 
