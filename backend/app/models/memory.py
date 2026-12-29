@@ -50,8 +50,21 @@ class Memory(Base):
     duration_sec = Column(Integer, nullable=False, default=0)
     is_favorite = Column(Boolean, nullable=False, default=False)
 
+    # Sarvam Prism classification, moderation & consent flags
+    ai_category = Column(String(60), nullable=True)
+    ai_tags = Column(Text, nullable=True)  # JSON array of strings
+    sensitivity_level = Column(String(32), nullable=True)  # normal | sensitive | review
+    requires_review = Column(Boolean, nullable=False, default=False)
+    has_recording_consent = Column(Boolean, nullable=False, default=False)
+    voice_cloning_consent = Column(Boolean, nullable=False, default=False)
+
     created_at = Column(DateTime(timezone=True), default=_utcnow, nullable=False)
     updated_at = Column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
 
     family = relationship("Family", back_populates="memories")
     family_member = relationship("FamilyMember", back_populates="memories")
+    artifacts = relationship(
+        "MemoryArtifact",
+        back_populates="memory",
+        cascade="all, delete-orphan",
+    )

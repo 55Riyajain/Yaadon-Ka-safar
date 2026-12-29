@@ -8,6 +8,7 @@ class ChatQuestionRequest(BaseModel):
     question: str = Field(..., min_length=2, max_length=600)
     family_member_id: Optional[str] = None
     max_sources: int = Field(default=5, ge=1, le=10)
+    include_family_tree: bool = True
 
 
 class ChatSource(BaseModel):

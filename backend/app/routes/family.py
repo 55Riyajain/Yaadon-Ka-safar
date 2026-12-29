@@ -5,7 +5,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models.family import Family, FamilyMember
+from app.models.family import Family, FamilyMember, FamilyRelationship
 from app.models.memory import Memory
 from app.models.user import User
 from app.schemas.family import (
@@ -13,7 +13,10 @@ from app.schemas.family import (
     FamilyMemberCreate,
     FamilyMemberResponse,
     FamilyMemberUpdate,
+    FamilyRelationshipCreate,
+    FamilyRelationshipResponse,
     FamilyResponse,
+    FamilyTreeResponse,
     FamilyUpdate,
 )
 from app.utils.dependencies import get_current_user, verify_family_access
@@ -126,11 +129,19 @@ def add_family_member(
     db: Session = Depends(get_db),
 ):
     family = verify_family_access(family_id, current_user, db)
+    birth_year = payload.birth_year or (payload.birth_date.year if payload.birth_date else None)
     member = FamilyMember(
         family_id=family.id,
         name=payload.name.strip(),
         relation=payload.relation.strip(),
-        birth_year=payload.birth_year,
+        generation=payload.generation.strip() if payload.generation else None,
+        role=payload.role.strip() if payload.role else "Contributor",
+        birth_year=birth_year,
+        birth_date=payload.birth_date,
+        location=payload.location.strip() if payload.location else None,
+        language=payload.language.strip() if payload.language else None,
+        phone=payload.phone.strip() if payload.phone else None,
+        email=payload.email.strip() if payload.email else None,
         bio=payload.bio.strip() if payload.bio else None,
         photo_url=payload.photo_url.strip() if payload.photo_url else None,
     )
@@ -167,8 +178,24 @@ def edit_family_member(
         member.name = payload.name.strip()
     if payload.relation is not None:
         member.relation = payload.relation.strip()
+    if payload.generation is not None:
+        member.generation = payload.generation.strip() or None
+    if payload.role is not None:
+        member.role = payload.role.strip() or None
     if payload.birth_year is not None:
         member.birth_year = payload.birth_year
+    if payload.birth_date is not None:
+        member.birth_date = payload.birth_date
+        if payload.birth_year is None:
+            member.birth_year = payload.birth_date.year
+    if payload.location is not None:
+        member.location = payload.location.strip() or None
+    if payload.language is not None:
+        member.language = payload.language.strip() or None
+    if payload.phone is not None:
+        member.phone = payload.phone.strip() or None
+    if payload.email is not None:
+        member.email = payload.email.strip() or None
     if payload.bio is not None:
         member.bio = payload.bio.strip() or None
     if payload.photo_url is not None:
@@ -204,5 +231,131 @@ def delete_family_member(
         )
 
     db.delete(member)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ─── Family Tree & Relationships ────────────────────────────────────────────
+
+@router.get("/{family_id}/tree", response_model=FamilyTreeResponse)
+def get_family_tree(
+    family_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    family = verify_family_access(family_id, current_user, db)
+    summary = _build_family_response(family, db)
+    edges = (
+        db.query(FamilyRelationship)
+        .filter(FamilyRelationship.family_id == family.id)
+        .order_by(FamilyRelationship.created_at.asc())
+        .all()
+    )
+    return FamilyTreeResponse(
+        family_id=family.id,
+        family_name=family.name,
+        members=summary.members,
+        relationships=[FamilyRelationshipResponse.model_validate(e) for e in edges],
+    )
+
+
+@router.get("/{family_id}/relationships", response_model=List[FamilyRelationshipResponse])
+def list_relationships(
+    family_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    family = verify_family_access(family_id, current_user, db)
+    edges = (
+        db.query(FamilyRelationship)
+        .filter(FamilyRelationship.family_id == family.id)
+        .order_by(FamilyRelationship.created_at.asc())
+        .all()
+    )
+    return [FamilyRelationshipResponse.model_validate(e) for e in edges]
+
+
+@router.post(
+    "/{family_id}/relationships",
+    response_model=FamilyRelationshipResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def add_relationship(
+    family_id: str,
+    payload: FamilyRelationshipCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    family = verify_family_access(family_id, current_user, db)
+    if payload.from_member_id == payload.to_member_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A family member cannot be linked to themselves.",
+        )
+
+    members = (
+        db.query(FamilyMember.id)
+        .filter(
+            FamilyMember.family_id == family.id,
+            FamilyMember.id.in_([payload.from_member_id, payload.to_member_id]),
+        )
+        .all()
+    )
+    if len(members) != 2:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Both family members must belong to this family space.",
+        )
+
+    existing = (
+        db.query(FamilyRelationship)
+        .filter(
+            FamilyRelationship.family_id == family.id,
+            FamilyRelationship.from_member_id == payload.from_member_id,
+            FamilyRelationship.to_member_id == payload.to_member_id,
+            FamilyRelationship.relationship_type == payload.relationship_type,
+        )
+        .first()
+    )
+    if existing:
+        return FamilyRelationshipResponse.model_validate(existing)
+
+    edge = FamilyRelationship(
+        family_id=family.id,
+        from_member_id=payload.from_member_id,
+        to_member_id=payload.to_member_id,
+        relationship_type=payload.relationship_type,
+    )
+    db.add(edge)
+    db.commit()
+    db.refresh(edge)
+    return FamilyRelationshipResponse.model_validate(edge)
+
+
+@router.delete(
+    "/{family_id}/relationships/{relationship_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def delete_relationship(
+    family_id: str,
+    relationship_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    family = verify_family_access(family_id, current_user, db)
+    edge = (
+        db.query(FamilyRelationship)
+        .filter(
+            FamilyRelationship.id == relationship_id,
+            FamilyRelationship.family_id == family.id,
+        )
+        .first()
+    )
+    if not edge:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Relationship not found.",
+        )
+    db.delete(edge)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

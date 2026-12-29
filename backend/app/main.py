@@ -5,8 +5,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.database import Base, engine
-from app.models import family, memory, user  # noqa: F401 - register models
-from app.routes import auth, chat, family as family_routes, memories, timeline
+from app.models import ai_assistant as ai_models, family, gallery as gallery_models, memory, photos as photo_models, sarvam as sarvam_models, timeline as timeline_models, user  # noqa: F401 - register models
+from app.routes import ai_assistant, auth, chat, dashboard, family as family_routes, family_tree, gallery, heritage, memories, photos as photo_routes, sarvam, timeline
 from app.utils.config import get_settings
 
 settings = get_settings()
@@ -50,13 +50,26 @@ def health_check():
         "models": {
             "stt": settings.SARVAM_STT_MODEL,
             "llm": settings.SARVAM_LLM_MODEL,
+            "llm_conversations": settings.SARVAM_LLM_CONVERSATIONS_MODEL,
+            "prism": settings.SARVAM_PRISM_MODEL,
+            "translate": settings.SARVAM_TRANSLATE_MODEL,
+            "translate_formal": settings.SARVAM_FORMAL_TRANSLATE_MODEL,
             "tts": settings.SARVAM_TTS_MODEL,
         },
     }
 
 
 app.include_router(auth.router)
+app.include_router(dashboard.router)
 app.include_router(family_routes.router)
+app.include_router(family_tree.router)
 app.include_router(memories.router)
 app.include_router(timeline.router)
 app.include_router(chat.router)
+app.include_router(ai_assistant.router)
+app.include_router(sarvam.router)
+app.include_router(heritage.router)
+app.include_router(gallery.router)
+app.include_router(photo_routes.photos_router)
+app.include_router(photo_routes.albums_router)
+
