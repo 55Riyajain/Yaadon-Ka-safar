@@ -1,22 +1,29 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { DashboardLayout } from '../layouts/DashboardLayout';
-import { LandingPage } from '../pages/LandingPage';
-import { formatNameFromEmail, Login } from '../pages/Login';
-import { Signup } from '../pages/Signup';
-import { Dashboard } from '../pages/Dashboard';
-import { CreateFamilySpace } from '../pages/CreateFamilySpace';
-import { RecordMemory } from '../pages/RecordMemory';
-import { MemoryLibrary } from '../pages/MemoryLibrary';
-import { FamilyGallery } from '../pages/FamilyGallery';
-import { MemoryDetails } from '../pages/MemoryDetails';
-import { FamilyTimeline } from '../pages/FamilyTimeline';
-import { AskFamilyHistory } from '../pages/AskFamilyHistory';
-import { FamilyMembers } from '../pages/FamilyMembers';
-import { CallFamilyMore } from '../pages/CallFamilyMore';
-import { MemoryBook } from '../pages/MemoryBook';
-import { Settings } from '../pages/Settings';
 import { useLanguage } from '../i18n/LanguageContext';
 import { TEST_ACCOUNT } from '../data/familyMembers';
+import { formatNameFromEmail } from '../utils/formatNameFromEmail';
+
+const LandingPage = lazy(() => import('../pages/LandingPage'));
+const Login = lazy(() => import('../pages/Login'));
+const Signup = lazy(() => import('../pages/Signup'));
+const Dashboard = lazy(() => import('../pages/Dashboard'));
+const CreateFamilySpace = lazy(() => import('../pages/CreateFamilySpace'));
+const RecordMemory = lazy(() => import('../pages/RecordMemory'));
+const MemoryLibrary = lazy(() => import('../pages/MemoryLibrary'));
+const FamilyGallery = lazy(() =>
+  import('../pages/FamilyGallery').then(({ FamilyGallery: Page }) => ({
+    default: Page,
+  }))
+);
+const MemoryDetails = lazy(() => import('../pages/MemoryDetails'));
+const FamilyTimeline = lazy(() => import('../pages/FamilyTimeline'));
+const AskFamilyHistory = lazy(() => import('../pages/AskFamilyHistory'));
+const FamilyMembers = lazy(() => import('../pages/FamilyMembers'));
+const CallFamilyMore = lazy(() => import('../pages/CallFamilyMore'));
+const MemoryBook = lazy(() => import('../pages/MemoryBook'));
+const Settings = lazy(() => import('../pages/Settings'));
 
 export function AppRoutes({ store }) {
   const { t } = useLanguage();
@@ -26,6 +33,16 @@ export function AppRoutes({ store }) {
   };
 
   return (
+    <Suspense
+      fallback={
+        <div
+          className="flex min-h-screen items-center justify-center text-espresso"
+          role="status"
+        >
+          Loading...
+        </div>
+      }
+    >
     <Routes>
       {/* Home / Public Landing */}
       <Route
@@ -354,6 +371,7 @@ export function AppRoutes({ store }) {
         element={<Navigate to={store.isAuthenticated ? '/dashboard' : '/'} replace />}
       />
     </Routes>
+    </Suspense>
   );
 }
 
