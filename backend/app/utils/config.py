@@ -1,12 +1,15 @@
 from functools import lru_cache
+from pathlib import Path
 from typing import List
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=BACKEND_DIR / ".env",
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -50,7 +53,13 @@ class Settings(BaseSettings):
     @property
     def normalized_database_url(self) -> str:
         if self.DATABASE_URL.startswith("postgres://"):
-            return self.DATABASE_URL.replace("postgres://", "postgresql://", 1)
+            return self.DATABASE_URL.replace(
+                "postgres://", "postgresql+psycopg://", 1
+            )
+        if self.DATABASE_URL.startswith("postgresql://"):
+            return self.DATABASE_URL.replace(
+                "postgresql://", "postgresql+psycopg://", 1
+            )
         return self.DATABASE_URL
 
     @property

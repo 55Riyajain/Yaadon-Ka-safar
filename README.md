@@ -23,7 +23,11 @@ A warm, modern, and responsive **React.js** frontend designed to help families r
 - **Family Members & Spaces** — Generation filters, member profiles with their saved memories, invite link copy, add-member modal, and multiple family archive spaces.
 - **Client-Side Persistence** — All edits, new memories, spaces, members, and profile changes persist in `localStorage` with a one-click reset option in Settings.
 
-> **Note:** This repository currently contains the **frontend only** using demonstration data. Backend storage, authentication APIs, and **Sarvam AI** speech/language integration are planned for the next phase.
+> **Note:** This repository includes a FastAPI backend with PostgreSQL/Supabase support. The frontend still uses demonstration data and `localStorage`; it is not yet connected to the backend API.
+
+### Backend Database Setup
+
+Copy `backend/.env.example` to `backend/.env` and replace the placeholders with your PostgreSQL/Supabase connection details and required backend secrets. The backend loads this file regardless of the working directory. Never commit `backend/.env`; install the PostgreSQL driver with `python -m pip install -r backend/requirements.txt`.
 
 ---
 
