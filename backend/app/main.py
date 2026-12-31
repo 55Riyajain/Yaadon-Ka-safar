@@ -33,6 +33,15 @@ app.add_middleware(
 )
 
 
+@app.api_route("/", methods=["GET", "HEAD"], tags=["health"], include_in_schema=False)
+async def root() -> dict[str, str]:
+    return {
+        "service": "Yaadon Ka Safar API",
+        "status": "ok",
+        "health": "/health",
+    }
+
+
 @app.get("/health", tags=["health"])
 async def health_check() -> dict[str, str]:
     return {"status": "ok"}
