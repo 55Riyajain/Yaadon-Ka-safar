@@ -34,7 +34,7 @@ export function Settings({
   const [profile, setProfile] = useState(user);
   const [space, setSpace] = useState(activeSpace);
 
-  // Backend JWT & Sarvam AI suite controls (kept in JS memory only — never localStorage)
+  // Backend JWT & Sarvam AI suite controls; the access token is kept in sessionStorage, not localStorage.
   const [backendEmail, setBackendEmail] = useState(user?.email || '');
   const [backendPassword, setBackendPassword] = useState('');
   const [backendConnected, setBackendConnected] = useState(hasAccessToken());
@@ -49,10 +49,36 @@ export function Settings({
   useEffect(() => setProfile(user), [user]);
   useEffect(() => setSpace(activeSpace), [activeSpace]);
 
-  const handleSaveProfile = (e) => {
+  const handleSaveProfile = async (e) => {
     e.preventDefault();
+    const fullName = (profile.name || '').trim();
+    if (fullName.length < 2) {
+      onShowToast?.('Please enter a name with at least 2 characters.');
+      return;
+    }
+
+    let nextProfile = { ...profile, name: fullName };
+    if (hasAccessToken()) {
+      const languageCode =
+        languages.find((language) => language.profileValue === profile.language)?.code || 'en';
+      const preferredLanguage = languageCode === 'or' ? 'od-IN' : `${languageCode}-IN`;
+      const result = await sarvamApi.updateProfile({
+        full_name: fullName,
+        preferred_language: preferredLanguage,
+      });
+      if (!result.ok || !result.data) {
+        onShowToast?.(result.error || 'Could not save your profile right now.');
+        return;
+      }
+      nextProfile = {
+        ...nextProfile,
+        name: result.data.full_name,
+        email: result.data.email,
+      };
+    }
+
     setLangFromProfile(profile.language);
-    onUpdateUser(profile);
+    onUpdateUser(nextProfile);
   };
 
   const handleSaveSpace = (e) => {
