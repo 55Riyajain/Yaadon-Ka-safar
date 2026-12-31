@@ -44,7 +44,6 @@ A private, multilingual family heritage platform for preserving spoken stories, 
 
 ## Features
 
-<<<<<<< HEAD
 - **Warm Heirloom Design** — Cream and beige canvas, chestnut brown and soft orange accents, editorial serif/sans typography (`Fraunces` & `DM Sans`), and responsive layouts for desktop, tablet, and mobile.
 - **Interactive Authentication** — Rotating family memory slideshow on the Login page, quick family profile switcher (**Ananya**, **Dadaji**, **Dadi**), Password and One-Time Code demo login (`2468`), live email validation, Caps Lock detection, Remember Me, and inline Forgot Password flow.
 - **Family Dashboard** — Personalized welcome greeting, total memories & voice duration overview, featured story spotlight, recent memories, and quick action shortcuts.
@@ -91,7 +90,10 @@ Copy `backend/.env.example` to `backend/.env` and replace the placeholders with 
 1. Configure `backend/.env`, then start the API from the repository root with `python -m uvicorn app.main:app --app-dir backend --reload --port 8000`.
 2. Start the frontend with `cd frontend` and `npm run dev`. Vite proxies `/api` requests to `http://127.0.0.1:8000` by default; set `VITE_API_PROXY_TARGET` in `frontend/.env.local` to use a different backend URL.
 3. For a separately hosted frontend and API, set `VITE_API_BASE_URL` to the API origin when building the frontend and include the frontend origin in the backend's `ALLOWED_ORIGINS`.
-=======
+4. For a single Render service, build `frontend/dist` before starting Uvicorn. FastAPI serves the React app and `/api` on the same origin, so leave `VITE_API_BASE_URL` unset. Configure `DATABASE_URL`, `JWT_SECRET_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SARVAM_API_KEY` in Render's environment.
+
+### Application Routes
+
 | Feature | Route | Description |
 | --- | --- | --- |
 | **Home / Welcome** | `/` · `/welcome` | Public landing page showcasing every platform feature, generational tree preview, life chapters, and privacy overview. |
@@ -107,7 +109,6 @@ Copy `backend/.env.example` to `backend/.env` and replace the placeholders with 
 | **Ask Family History** | `/ask-history` | Ask grounded questions about your saved family archive and manage saved answers without inventing facts. |
 | **Create Family Space** | `/create-space` | Create separate private spaces for maternal, paternal, or extended branches with automatic draft restoration. |
 | **Profile & Settings** | `/settings` | Manage user profile, family space privacy, app language (11 languages), local data reset, and sign-out. |
->>>>>>> origin/main
 
 ---
 
@@ -142,7 +143,7 @@ The interface switches completely to the selected language (synced between the t
 
 ### Backend
 - **Python 3.10+** + **FastAPI**
-- **SQLAlchemy 2** + **PostgreSQL** (`psycopg2-binary`, Supabase)
+- **SQLAlchemy 2** + **PostgreSQL** (`psycopg[binary]`, Supabase)
 - **Supabase Storage** (private bucket with time-limited signed URLs)
 - **JWT Authentication** (`PyJWT`, `bcrypt`)
 - **Sarvam AI** integrations (`Saaras` STT, `Sarvam 105B` LLM, `Mayura` Translate, `Bulbul` TTS, Document AI, and Voice Agents)

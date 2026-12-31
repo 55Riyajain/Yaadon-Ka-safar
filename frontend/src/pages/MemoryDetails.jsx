@@ -345,6 +345,29 @@ export function MemoryDetails({
     onShowToast?.('Keepsake downloaded');
   };
 
+  const handleToggleFavorite = async (memoryId = memory.id) => {
+    const targetMemory =
+      memoryId === memory.id ? memory : memories.find((item) => item.id === memoryId);
+    if (backendSignedIn && isBackendMemoryId(memoryId)) {
+      const result = await sarvamApi.updateMemory(memoryId, {
+        is_favorite: !targetMemory?.isFavorite,
+      });
+      if (!result.ok || !result.data) {
+        setStoryError(result.error || 'Could not update this favorite.');
+        return;
+      }
+      const updated = mapBackendMemoryToLocal(
+        result.data,
+        targetMemory?.imageUrl || memory.imageUrl
+      );
+      if (memoryId === memory.id) setRemoteMemory(updated);
+      onUpdateMemory?.(memoryId, { isFavorite: updated.isFavorite });
+      setStoryError('');
+      return;
+    }
+    onToggleFavorite?.(memoryId);
+  };
+
   const handleDelete = async () => {
     if (backendSignedIn && isBackendMemoryId(memory.id)) {
       const res = await sarvamApi.deleteMemory(memory.id);
@@ -772,7 +795,7 @@ export function MemoryDetails({
           )}
           <button
             type="button"
-            onClick={() => onToggleFavorite(memory.id)}
+            onClick={handleToggleFavorite}
             className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
               memory.isFavorite
                 ? 'bg-apricot border-sienna/40 text-sienna'
@@ -1723,7 +1746,7 @@ export function MemoryDetails({
               <MemoryCard
                 key={item.id}
                 memory={item}
-                onToggleFavorite={onToggleFavorite}
+                onToggleFavorite={handleToggleFavorite}
                 onToggleBookmark={onToggleBookmark}
               />
             ))}

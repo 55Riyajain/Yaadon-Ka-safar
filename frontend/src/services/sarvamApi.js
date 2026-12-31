@@ -1,12 +1,32 @@
 // Centralized API client for the FastAPI backend.
-// Keeps all Sarvam AI API keys strictly on the backend and stores the JWT token in JS memory only.
+// Keeps Sarvam AI API keys on the backend and stores the JWT only for this browser tab's session.
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+const ACCESS_TOKEN_SESSION_KEY = 'yaadon_ka_safar_access_token_v1';
 
-let memoryAccessToken = '';
+function readSessionToken() {
+  try {
+    return typeof window === 'undefined'
+      ? ''
+      : window.sessionStorage.getItem(ACCESS_TOKEN_SESSION_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+let memoryAccessToken = readSessionToken();
 
 export function setAccessToken(token) {
   memoryAccessToken = typeof token === 'string' ? token.trim() : '';
+  try {
+    if (memoryAccessToken) {
+      window.sessionStorage.setItem(ACCESS_TOKEN_SESSION_KEY, memoryAccessToken);
+    } else {
+      window.sessionStorage.removeItem(ACCESS_TOKEN_SESSION_KEY);
+    }
+  } catch {
+    // The in-memory session remains usable when browser storage is unavailable.
+  }
 }
 
 export function getAccessToken() {
@@ -15,6 +35,11 @@ export function getAccessToken() {
 
 export function clearAccessToken() {
   memoryAccessToken = '';
+  try {
+    window.sessionStorage.removeItem(ACCESS_TOKEN_SESSION_KEY);
+  } catch {
+    // The in-memory session is already cleared.
+  }
 }
 
 export function hasAccessToken() {
@@ -110,6 +135,18 @@ export const sarvamApi = {
   register: (payload) =>
     apiRequest('/api/auth/register', { method: 'POST', json: payload }),
   me: () => apiRequest('/api/auth/me'),
+  updateProfile: (payload) =>
+    apiRequest('/api/auth/me', { method: 'PUT', json: payload }),
+
+  // Family space
+  myFamilySpace: () => apiRequest('/api/families/me'),
+  createFamilySpace: (payload) =>
+    apiRequest('/api/families', { method: 'POST', json: payload }),
+  updateFamilySpace: (familyId, payload) =>
+    apiRequest(`/api/families/${encodeURIComponent(familyId)}`, {
+      method: 'PUT',
+      json: payload,
+    }),
 
   // Consents
   listConsents: () => apiRequest('/api/sarvam/consents'),

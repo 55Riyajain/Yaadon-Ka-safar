@@ -564,7 +564,7 @@ export function useMemories() {
       ...spaceInput,
       id: spaceInput.id || `space-${Date.now()}`,
     };
-    setSpaces((prev) => [record, ...prev]);
+    setSpaces((prev) => [record, ...prev.filter((space) => space.id !== record.id)]);
     setActiveSpaceId(record.id);
     showToast(`Created "${record.name}"`);
     return record;

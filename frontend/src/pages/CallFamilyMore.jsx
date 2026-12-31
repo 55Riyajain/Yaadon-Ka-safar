@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   Calendar,
   Heart,
   Image as ImageIcon,
+  Loader2,
   MessageCircle,
   Phone,
   Plus,
@@ -13,6 +14,8 @@ import { Button } from '../components/Button';
 import { Link } from 'react-router-dom';
 import { SaveDeleteBar } from '../components/SaveDeleteBar';
 import { useLanguage } from '../i18n/LanguageContext';
+import { hasAccessToken, sarvamApi } from '../services/sarvamApi';
+import { mapApiMemberToUi } from '../components/family/familyTreeUtils';
 
 const SAVED_REMINDERS_KEY = 'yaadon_saved_reminders_v1';
 
@@ -79,6 +82,21 @@ function formatDayBadge(days) {
   return `In ${days} days`;
 }
 
+function mapBackendReminder(reminder, members) {
+  const member = members.find((item) => item.id === reminder.family_member_id);
+  return {
+    id: reminder.id,
+    title: reminder.title,
+    reminderType: reminder.reminder_type,
+    reminderDate: reminder.reminder_date,
+    familyMemberId: reminder.family_member_id || '',
+    memberName: member?.name || '',
+    recurringYearly: Boolean(reminder.recurring_yearly),
+    notes: reminder.notes || '',
+    isCompleted: Boolean(reminder.is_completed),
+  };
+}
+
 export function CallFamilyMore({
   members = [],
   reminders = [],
@@ -90,7 +108,14 @@ export function CallFamilyMore({
   onShowToast,
 }) {
   const { t } = useLanguage();
+  const backendConnected = hasAccessToken();
   const [savedReminderIds, setSavedReminderIds] = useState(loadSavedReminderIds);
+  const [backendMembers, setBackendMembers] = useState([]);
+  const [backendReminders, setBackendReminders] = useState([]);
+  const [backendLoading, setBackendLoading] = useState(false);
+  const [backendError, setBackendError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [busyReminderId, setBusyReminderId] = useState('');
   const toggleSavedReminder = (remId) => {
     setSavedReminderIds((prev) => {
       const exists = prev.includes(remId);
@@ -113,8 +138,48 @@ export function CallFamilyMore({
   const [filter, setFilter] = useState('all'); // all | upcoming | completed
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    if (!backendConnected) return undefined;
+    let active = true;
+    const loadBackendData = async () => {
+      setBackendLoading(true);
+      setBackendError('');
+      const [remindersResult, treeResult] = await Promise.all([
+        sarvamApi.listReminders(),
+        sarvamApi.getFamilyTreeV2(),
+      ]);
+      if (!active) return;
+
+      const apiMembers = treeResult.ok && Array.isArray(treeResult.data?.members)
+        ? treeResult.data.members.map(mapApiMemberToUi)
+        : [];
+      setBackendMembers(apiMembers);
+      if (!remindersResult.ok || !Array.isArray(remindersResult.data)) {
+        setBackendReminders([]);
+        setBackendError(remindersResult.error || 'Could not load family reminders.');
+      } else {
+        setBackendReminders(
+          remindersResult.data.map((item) => mapBackendReminder(item, apiMembers))
+        );
+      }
+      if (!treeResult.ok) {
+        setBackendError((current) =>
+          [current, treeResult.error || 'Could not load family members.'].filter(Boolean).join(' ')
+        );
+      }
+      setBackendLoading(false);
+    };
+    loadBackendData();
+    return () => {
+      active = false;
+    };
+  }, [backendConnected]);
+
+  const activeMembers = backendConnected ? backendMembers : members;
+  const activeReminders = backendConnected ? backendReminders : reminders;
+
   const upcomingBirthdays = useMemo(() => {
-    return members
+    return activeMembers
       .map((m) => {
         const days = getDaysUntilBirthday(m.birthDate);
         return days !== null ? { member: m, days } : null;
@@ -122,10 +187,10 @@ export function CallFamilyMore({
       .filter(Boolean)
       .sort((a, b) => a.days - b.days)
       .slice(0, 6);
-  }, [members]);
+  }, [activeMembers]);
 
   const sortedReminders = useMemo(() => {
-    return reminders
+    return activeReminders
       .filter((r) => {
         if (filter === 'upcoming') return !r.isCompleted;
         if (filter === 'completed') return r.isCompleted;
@@ -136,17 +201,17 @@ export function CallFamilyMore({
         if (a.isCompleted !== b.isCompleted) return a.isCompleted ? 1 : -1;
         return a.days - b.days;
       });
-  }, [reminders, filter]);
+  }, [activeReminders, filter]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (title.trim().length < 2) {
       setError('Add a short title for this reminder or family update.');
       return;
     }
     setError('');
-    const chosenMember = members.find((m) => m.id === memberId);
-    onAddReminder?.({
+    const chosenMember = activeMembers.find((m) => m.id === memberId);
+    const reminder = {
       title: title.trim(),
       reminderType: type,
       reminderDate: date,
@@ -154,11 +219,71 @@ export function CallFamilyMore({
       memberName: chosenMember?.name || '',
       recurringYearly: recurringYearly || type === 'birthday' || type === 'anniversary',
       notes: notes.trim(),
-    });
+    };
+    if (backendConnected) {
+      setSaving(true);
+      const result = await sarvamApi.createReminder({
+        title: reminder.title,
+        reminder_type: reminder.reminderType,
+        reminder_date: reminder.reminderDate,
+        family_member_id: reminder.familyMemberId || null,
+        recurring_yearly: reminder.recurringYearly,
+        notes: reminder.notes || null,
+      });
+      setSaving(false);
+      if (!result.ok || !result.data) {
+        setError(result.error || 'Could not save this reminder.');
+        return;
+      }
+      setBackendReminders((current) => [
+        mapBackendReminder(result.data, activeMembers),
+        ...current,
+      ]);
+    } else {
+      onAddReminder?.(reminder);
+    }
     setTitle('');
     setNotes('');
     setMemberId('');
     setRecurringYearly(false);
+  };
+
+  const handleToggleReminderDone = async (reminder) => {
+    if (!backendConnected) {
+      onToggleReminderDone?.(reminder.id);
+      return;
+    }
+    setBusyReminderId(reminder.id);
+    const result = await sarvamApi.updateReminder(reminder.id, {
+      is_completed: !reminder.isCompleted,
+    });
+    setBusyReminderId('');
+    if (!result.ok || !result.data) {
+      setBackendError(result.error || 'Could not update this reminder.');
+      return;
+    }
+    setBackendReminders((current) =>
+      current.map((item) =>
+        item.id === reminder.id
+          ? mapBackendReminder(result.data, activeMembers)
+          : item
+      )
+    );
+  };
+
+  const handleDeleteReminder = async (reminderId) => {
+    if (!backendConnected) {
+      onDeleteReminder?.(reminderId);
+      return;
+    }
+    setBusyReminderId(reminderId);
+    const result = await sarvamApi.deleteReminder(reminderId);
+    setBusyReminderId('');
+    if (!result.ok) {
+      setBackendError(result.error || 'Could not delete this reminder.');
+      return;
+    }
+    setBackendReminders((current) => current.filter((item) => item.id !== reminderId));
   };
 
   const recentShared = useMemo(() => memories.slice(0, 3), [memories]);
@@ -256,7 +381,8 @@ export function CallFamilyMore({
                 Repeat every year
               </label>
 
-              <Button type="submit" variant="secondary" size="sm">
+              <Button type="submit" variant="secondary" size="sm" disabled={saving || backendLoading}>
+                {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 Save Reminder
               </Button>
             </div>
@@ -290,6 +416,18 @@ export function CallFamilyMore({
               </div>
             </div>
 
+            {backendError && (
+              <p role="alert" className="text-xs text-[#9E3524] bg-[#FBECE9] border border-[#EBC6BF] rounded-xl px-3.5 py-2.5">
+                {backendError}
+              </p>
+            )}
+            {backendLoading && (
+              <p role="status" className="inline-flex items-center gap-2 text-xs text-taupe">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                Loading family reminders…
+              </p>
+            )}
+
             {sortedReminders.length === 0 ? (
               <p className="text-sm text-taupe py-6 text-center">
                 No reminders saved here yet. Add a call check-in, anniversary, or family reunion above.
@@ -297,7 +435,7 @@ export function CallFamilyMore({
             ) : (
               <ul className="space-y-3">
                 {sortedReminders.map((rem) => {
-                  const linkedMember = members.find((m) => m.id === rem.familyMemberId);
+                  const linkedMember = activeMembers.find((m) => m.id === rem.familyMemberId);
                   const cleanPhone = sanitizePhone(linkedMember?.phone);
                   const typeLabel =
                     REMINDER_TYPES.find((t) => t.id === rem.reminderType)?.label || rem.reminderType;
@@ -315,7 +453,8 @@ export function CallFamilyMore({
                         <input
                           type="checkbox"
                           checked={rem.isCompleted}
-                          onChange={() => onToggleReminderDone?.(rem.id)}
+                          disabled={busyReminderId === rem.id}
+                          onChange={() => handleToggleReminderDone(rem)}
                           aria-label={`Mark ${rem.title} complete`}
                           className="mt-1 accent-sienna cursor-pointer"
                         />
@@ -361,7 +500,7 @@ export function CallFamilyMore({
                         compact
                         saved={savedReminderIds.includes(rem.id)}
                         onSave={() => toggleSavedReminder(rem.id)}
-                        onDelete={() => onDeleteReminder?.(rem.id)}
+                        onDelete={() => handleDeleteReminder(rem.id)}
                         className="shrink-0 self-start"
                       />
                     </li>
@@ -457,7 +596,7 @@ export function CallFamilyMore({
             </h2>
             <div className="grid grid-cols-3 gap-2.5 text-center">
               <div className="rounded-xl bg-parchment/70 border border-sand-border p-3">
-                <p className="font-serif text-xl text-espresso tabular-nums">{members.length}</p>
+                <p className="font-serif text-xl text-espresso tabular-nums">{activeMembers.length}</p>
                 <p className="text-[11px] text-taupe">Members</p>
               </div>
               <div className="rounded-xl bg-parchment/70 border border-sand-border p-3">

@@ -3,7 +3,12 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { DashboardLayout } from '../layouts/DashboardLayout';
 import { useLanguage } from '../i18n/LanguageContext';
 import { TEST_ACCOUNT } from '../data/familyMembers';
-import { clearAccessToken, sarvamApi, setAccessToken } from '../services/sarvamApi';
+import {
+  clearAccessToken,
+  hasAccessToken,
+  sarvamApi,
+  setAccessToken,
+} from '../services/sarvamApi';
 
 const LANGUAGE_CODES = {
   English: 'en-IN',
@@ -44,6 +49,37 @@ export function AppRoutes({ store }) {
     clearAccessToken();
     store.signOut();
     store.showToast(t('common.signedOut'));
+  };
+
+  const handleCreateFamilySpace = async (space) => {
+    if (store.isTestAccount) {
+      store.createSpace(space);
+      return { ok: true };
+    }
+    if (!hasAccessToken()) {
+      return { ok: false, error: 'Sign in to create a family space.' };
+    }
+
+    const payload = {
+      name: space.name,
+      description: space.description,
+      origin_city: space.roots,
+    };
+    const currentFamily = await sarvamApi.myFamilySpace();
+    const result = currentFamily.ok
+      ? await sarvamApi.updateFamilySpace(currentFamily.data.id, payload)
+      : currentFamily.status === 404
+        ? await sarvamApi.createFamilySpace(payload)
+        : currentFamily;
+
+    if (!result.ok) return result;
+
+    const familyId = result.data?.id || currentFamily.data?.id;
+    if (!familyId) {
+      return { ok: false, error: 'The backend did not return a family-space ID.' };
+    }
+    store.createSpace({ ...space, id: familyId });
+    return { ok: true };
   };
 
   return (
@@ -197,17 +233,21 @@ export function AppRoutes({ store }) {
       {/* Family workspace pages */}
       <Route
         element={
-          <DashboardLayout
-            spaces={store.spaces}
-            activeSpace={store.activeSpace}
-            onSelectSpace={store.setActiveSpaceId}
-            user={store.user}
-            onUpdateUser={store.updateUser}
-            reminders={store.reminders}
-            members={store.members}
-            onShowToast={store.showToast}
-            onSignOut={handleSignOut}
-          />
+          store.isAuthenticated && (store.isTestAccount || hasAccessToken()) ? (
+            <DashboardLayout
+              spaces={store.spaces}
+              activeSpace={store.activeSpace}
+              onSelectSpace={store.setActiveSpaceId}
+              user={store.user}
+              onUpdateUser={store.updateUser}
+              reminders={store.reminders}
+              members={store.members}
+              onShowToast={store.showToast}
+              onSignOut={handleSignOut}
+            />
+          ) : (
+            <Navigate to="/login" replace />
+          )
         }
       >
         <Route
@@ -236,7 +276,7 @@ export function AppRoutes({ store }) {
             <CreateFamilySpace
               spaces={store.spaces}
               activeSpaceId={store.activeSpaceId}
-              onCreateSpace={store.createSpace}
+              onCreateSpace={handleCreateFamilySpace}
               onSelectSpace={store.setActiveSpaceId}
               onShowToast={store.showToast}
             />

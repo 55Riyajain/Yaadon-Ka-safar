@@ -35,6 +35,7 @@ export function CreateFamilySpace({
   const [privacy, setPrivacy] = useState(initialDraft?.privacy || 'Private Family Circle');
   const [description, setDescription] = useState(initialDraft?.description || '');
   const [error, setError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
 
   const handleSaveDraft = () => {
     try {
@@ -66,23 +67,40 @@ export function CreateFamilySpace({
     onShowToast?.(t('common.delete'));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSaving) return;
     if (name.trim().length < 3) {
       setError('Please enter a family space name (at least 3 characters).');
       return;
     }
     setError('');
-    onCreateSpace({
-      name: name.trim(),
-      tagline: tagline.trim() || 'Stories, voices, and photographs kept together',
-      roots: roots.trim() || 'India',
-      foundedYear: parseInt(foundedYear, 10) || 1960,
-      privacy,
-      description:
-        description.trim() ||
-        'A warm private archive for grandparents’ voices, handwritten recipes, and family milestones.',
-    });
+    setIsSaving(true);
+    try {
+      const result = await onCreateSpace({
+        name: name.trim(),
+        tagline: tagline.trim() || 'Stories, voices, and photographs kept together',
+        roots: roots.trim() || 'India',
+        foundedYear: parseInt(foundedYear, 10) || 1960,
+        privacy,
+        description:
+          description.trim() ||
+          'A warm private archive for grandparents’ voices, handwritten recipes, and family milestones.',
+      });
+      if (result?.ok === false) {
+        setError(result.error || 'Could not save the family space. Please try again.');
+        return;
+      }
+    } catch (saveError) {
+      setError(
+        saveError instanceof Error
+          ? saveError.message
+          : 'Could not save the family space. Please try again.'
+      );
+      return;
+    } finally {
+      setIsSaving(false);
+    }
     try {
       localStorage.removeItem(SPACE_DRAFT_KEY);
     } catch {
@@ -212,8 +230,8 @@ export function CreateFamilySpace({
           )}
 
           <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
-            <Button type="submit" variant="secondary" size="md">
-              Create & Open Space
+            <Button type="submit" variant="secondary" size="md" disabled={isSaving}>
+              {isSaving ? 'Creating...' : 'Create & Open Space'}
             </Button>
             <SaveDeleteBar
               saved={draftSaved}

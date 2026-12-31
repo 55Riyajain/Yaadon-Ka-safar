@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BookOpen,
@@ -12,6 +12,9 @@ import {
 import { Button } from '../components/Button';
 import { SaveDeleteBar } from '../components/SaveDeleteBar';
 import { useLanguage } from '../i18n/LanguageContext';
+import { hasAccessToken, sarvamApi } from '../services/sarvamApi';
+import { mapBackendPhoto, mapBackendGalleryItem } from '../components/gallery/galleryUtils';
+import { mapBackendMemoryToLocal } from '../utils/memoryMapper';
 
 const SAVED_BOOKS_KEY = 'yaadon_saved_books_v1';
 
@@ -23,6 +26,29 @@ function loadSavedBookIds() {
   } catch {
     return [];
   }
+}
+
+function mapBackendBook(book) {
+  return {
+    id: book.id,
+    title: book.title,
+    subtitle: book.subtitle || '',
+    coverNote: book.cover_note || '',
+    memoryIds: Array.isArray(book.memory_ids) ? book.memory_ids : [],
+    photoIds: Array.isArray(book.photo_ids) ? book.photo_ids : [],
+    createdAt: book.created_at,
+    updatedAt: book.updated_at,
+  };
+}
+
+function mapBookPatch(patch) {
+  const payload = {};
+  if (Object.hasOwn(patch, 'title')) payload.title = patch.title;
+  if (Object.hasOwn(patch, 'subtitle')) payload.subtitle = patch.subtitle || null;
+  if (Object.hasOwn(patch, 'coverNote')) payload.cover_note = patch.coverNote || null;
+  if (Object.hasOwn(patch, 'memoryIds')) payload.memory_ids = patch.memoryIds;
+  if (Object.hasOwn(patch, 'photoIds')) payload.photo_ids = patch.photoIds;
+  return payload;
 }
 
 export function MemoryBook({
@@ -38,7 +64,14 @@ export function MemoryBook({
   onShowToast,
 }) {
   const { t } = useLanguage();
+  const backendConnected = hasAccessToken();
   const [savedBookIds, setSavedBookIds] = useState(loadSavedBookIds);
+  const [backendBooks, setBackendBooks] = useState([]);
+  const [backendMemories, setBackendMemories] = useState([]);
+  const [backendPhotos, setBackendPhotos] = useState([]);
+  const [backendLoading, setBackendLoading] = useState(false);
+  const [backendError, setBackendError] = useState('');
+  const [saving, setSaving] = useState(false);
   const toggleSavedBook = (bookId) => {
     setSavedBookIds((prev) => {
       const exists = prev.includes(bookId);
@@ -59,43 +92,188 @@ export function MemoryBook({
   const [newSubtitle, setNewSubtitle] = useState('');
   const [newNote, setNewNote] = useState('');
 
+  useEffect(() => {
+    if (!backendConnected) return undefined;
+    let active = true;
+    const loadBackendData = async () => {
+      setBackendLoading(true);
+      setBackendError('');
+      const [booksResult, memoriesResult, photosResult, galleryResult] = await Promise.all([
+        sarvamApi.listMemoryBooks(),
+        sarvamApi.listMemories(),
+        sarvamApi.listPhotos({ sort: 'newest' }),
+        sarvamApi.listGalleryItems(),
+      ]);
+      if (!active) return;
+
+      if (booksResult.ok && Array.isArray(booksResult.data)) {
+        setBackendBooks(booksResult.data.map(mapBackendBook));
+      } else {
+        setBackendBooks([]);
+        setBackendError(booksResult.error || 'Could not load memory books.');
+      }
+      if (memoriesResult.ok && Array.isArray(memoriesResult.data)) {
+        setBackendMemories(memoriesResult.data.map((item) => mapBackendMemoryToLocal(item)));
+      } else {
+        setBackendError((current) =>
+          [current, memoriesResult.error || 'Could not load saved memories.']
+            .filter(Boolean)
+            .join(' ')
+        );
+      }
+
+      const mappedPhotos = [];
+      if (photosResult.ok && Array.isArray(photosResult.data)) {
+        photosResult.data.forEach((item) => {
+          const mapped = mapBackendPhoto(item);
+          if (mapped) mappedPhotos.push(mapped);
+        });
+      }
+      if (galleryResult.ok && Array.isArray(galleryResult.data)) {
+        galleryResult.data.forEach((item) => {
+          const mapped = mapBackendGalleryItem(item);
+          if (mapped && !mappedPhotos.some((photo) => photo.id === mapped.id)) {
+            mappedPhotos.push(mapped);
+          }
+        });
+      }
+      if (!photosResult.ok && !galleryResult.ok) {
+        setBackendError((current) =>
+          [current, photosResult.error || galleryResult.error || 'Could not load family photos.']
+            .filter(Boolean)
+            .join(' ')
+        );
+      }
+      setBackendPhotos(mappedPhotos);
+      setBackendLoading(false);
+    };
+    loadBackendData();
+    return () => {
+      active = false;
+    };
+  }, [backendConnected]);
+
+  const activeBooks = backendConnected ? backendBooks : books;
+  const activeMemories = backendConnected ? backendMemories : memories;
+  const activePhotos = backendConnected ? backendPhotos : photos;
+
   const activeBook = useMemo(
-    () => books.find((b) => b.id === activeId) || books[0] || null,
-    [books, activeId]
+    () => activeBooks.find((b) => b.id === activeId) || activeBooks[0] || null,
+    [activeBooks, activeId]
   );
 
   const selectedMemories = useMemo(() => {
     if (!activeBook) return [];
     const ids = new Set(activeBook.memoryIds || []);
-    return memories
+    return activeMemories
       .filter((m) => ids.has(m.id))
       .sort((a, b) => (a.year || 0) - (b.year || 0));
-  }, [activeBook, memories]);
+  }, [activeBook, activeMemories]);
 
   const selectedPhotos = useMemo(() => {
     if (!activeBook) return [];
     const ids = new Set(activeBook.photoIds || []);
-    return photos
+    return activePhotos
       .filter((p) => ids.has(p.id))
       .sort((a, b) => (a.year || 0) - (b.year || 0));
-  }, [activeBook, photos]);
+  }, [activeBook, activePhotos]);
 
-  const handleCreate = (e) => {
+  const handleCreate = async (e) => {
     e.preventDefault();
     if (!newTitle.trim()) return;
-    const created = onCreateBook?.({
+    const draft = {
       title: newTitle.trim(),
       subtitle: newSubtitle.trim(),
       coverNote: newNote.trim(),
       memoryIds: [],
       photoIds: [],
-    });
+    };
+    let created;
+    if (backendConnected) {
+      setSaving(true);
+      const result = await sarvamApi.createMemoryBook({
+        title: draft.title,
+        subtitle: draft.subtitle || null,
+        cover_note: draft.coverNote || null,
+        memory_ids: [],
+        photo_ids: [],
+      });
+      setSaving(false);
+      if (!result.ok || !result.data) {
+        setBackendError(result.error || 'Could not create this memory book.');
+        return;
+      }
+      created = mapBackendBook(result.data);
+      setBackendBooks((current) => [created, ...current]);
+      setBackendError('');
+    } else {
+      created = onCreateBook?.(draft);
+    }
     if (created?.id) setActiveId(created.id);
     setNewTitle('');
     setNewSubtitle('');
     setNewNote('');
     setShowNew(false);
     setPreviewMode(false);
+  };
+
+  const updateBookDraft = (bookId, patch) => {
+    if (!backendConnected) {
+      onUpdateBook?.(bookId, patch);
+      return;
+    }
+    setBackendBooks((current) =>
+      current.map((book) => (book.id === bookId ? { ...book, ...patch } : book))
+    );
+  };
+
+  const saveBookPatch = async (bookId, patch) => {
+    if (!backendConnected) return;
+    setSaving(true);
+    const result = await sarvamApi.updateMemoryBook(bookId, mapBookPatch(patch));
+    setSaving(false);
+    if (!result.ok || !result.data) {
+      setBackendError(result.error || 'Could not save this memory book.');
+      return;
+    }
+    const saved = mapBackendBook(result.data);
+    setBackendBooks((current) =>
+      current.map((book) => (book.id === bookId ? saved : book))
+    );
+    setBackendError('');
+  };
+
+  const updateBookItems = async (bookId, field, itemId) => {
+    const book = activeBooks.find((item) => item.id === bookId);
+    if (!book) return;
+    const currentIds = field === 'memoryIds' ? book.memoryIds || [] : book.photoIds || [];
+    const nextIds = currentIds.includes(itemId)
+      ? currentIds.filter((id) => id !== itemId)
+      : [...currentIds, itemId];
+    const patch = { [field]: nextIds };
+    if (!backendConnected) {
+      (field === 'memoryIds' ? onToggleMemoryInBook : onTogglePhotoInBook)?.(bookId, itemId);
+      return;
+    }
+    await saveBookPatch(bookId, patch);
+  };
+
+  const deleteBook = async (bookId) => {
+    if (!backendConnected) {
+      onDeleteBook?.(bookId);
+      setActiveId('');
+      return;
+    }
+    setSaving(true);
+    const result = await sarvamApi.deleteMemoryBook(bookId);
+    setSaving(false);
+    if (!result.ok) {
+      setBackendError(result.error || 'Could not delete this memory book.');
+      return;
+    }
+    setBackendBooks((current) => current.filter((book) => book.id !== bookId));
+    setActiveId('');
+    setBackendError('');
   };
 
   return (
@@ -131,12 +309,23 @@ export function MemoryBook({
               )}
             </>
           )}
-          <Button variant="primary" size="md" onClick={() => setShowNew((v) => !v)}>
+          <Button variant="primary" size="md" onClick={() => setShowNew((v) => !v)} disabled={saving || backendLoading}>
             <Plus className="w-4 h-4" />
             New Book
           </Button>
         </div>
       </div>
+
+      {backendError && (
+        <p role="alert" className="text-xs text-[#9E3524] bg-[#FBECE9] border border-[#EBC6BF] rounded-xl px-3.5 py-2.5">
+          {backendError}
+        </p>
+      )}
+      {backendLoading && (
+        <p role="status" className="text-xs text-taupe">
+          Loading your family archive…
+        </p>
+      )}
 
       {/* Create Form */}
       {showNew && (
@@ -171,7 +360,7 @@ export function MemoryBook({
             <Button variant="subtle" size="sm" onClick={() => setShowNew(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary" size="sm" disabled={!newTitle.trim()}>
+            <Button type="submit" variant="primary" size="sm" disabled={!newTitle.trim() || saving}>
               Create Book
             </Button>
           </div>
@@ -179,9 +368,9 @@ export function MemoryBook({
       )}
 
       {/* Book Selector Pills */}
-      {books.length > 0 && (
+      {activeBooks.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 no-print">
-          {books.map((book) => (
+          {activeBooks.map((book) => (
             <button
               key={book.id}
               type="button"
@@ -299,14 +488,16 @@ export function MemoryBook({
                 <input
                   type="text"
                   value={activeBook.title}
-                  onChange={(e) => onUpdateBook?.(activeBook.id, { title: e.target.value })}
+                  onChange={(e) => updateBookDraft(activeBook.id, { title: e.target.value })}
+                  onBlur={() => saveBookPatch(activeBook.id, { title: activeBook.title })}
                   aria-label="Book title"
                   className="font-serif text-2xl text-espresso bg-transparent border-b border-transparent focus:border-sienna outline-none w-full"
                 />
                 <input
                   type="text"
                   value={activeBook.subtitle || ''}
-                  onChange={(e) => onUpdateBook?.(activeBook.id, { subtitle: e.target.value })}
+                  onChange={(e) => updateBookDraft(activeBook.id, { subtitle: e.target.value })}
+                  onBlur={() => saveBookPatch(activeBook.id, { subtitle: activeBook.subtitle })}
                   placeholder="Add subtitle or years…"
                   className="text-sm text-taupe bg-transparent border-b border-transparent focus:border-sienna outline-none w-full"
                 />
@@ -314,16 +505,14 @@ export function MemoryBook({
               <SaveDeleteBar
                 saved={savedBookIds.includes(activeBook.id)}
                 onSave={() => toggleSavedBook(activeBook.id)}
-                onDelete={() => {
-                  onDeleteBook?.(activeBook.id);
-                  setActiveId('');
-                }}
+                onDelete={() => deleteBook(activeBook.id)}
               />
             </div>
             <textarea
               rows={2}
               value={activeBook.coverNote || ''}
-              onChange={(e) => onUpdateBook?.(activeBook.id, { coverNote: e.target.value })}
+              onChange={(e) => updateBookDraft(activeBook.id, { coverNote: e.target.value })}
+              onBlur={() => saveBookPatch(activeBook.id, { coverNote: activeBook.coverNote })}
               placeholder="Write a warm dedication for the opening page…"
               className="w-full px-3.5 py-2 rounded-xl bg-cream border border-sand-border text-sm text-espresso focus:border-sienna outline-none resize-none"
             />
@@ -336,7 +525,7 @@ export function MemoryBook({
                 <BookOpen className="w-4 h-4 text-sienna" />
                 Include Stories ({selectedMemories.length} selected)
               </h3>
-              {memories.length === 0 ? (
+              {activeMemories.length === 0 ? (
                 <p className="text-xs text-taupe">
                   No memories saved yet.{' '}
                   <Link to="/record" className="text-sienna hover:underline">
@@ -346,13 +535,13 @@ export function MemoryBook({
                 </p>
               ) : (
                 <ul className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
-                  {memories.map((mem) => {
+                  {activeMemories.map((mem) => {
                     const included = (activeBook.memoryIds || []).includes(mem.id);
                     return (
                       <li key={mem.id}>
                         <button
                           type="button"
-                          onClick={() => onToggleMemoryInBook?.(activeBook.id, mem.id)}
+                          onClick={() => updateBookItems(activeBook.id, 'memoryIds', mem.id)}
                           className={`w-full text-left px-3.5 py-3 rounded-xl border transition-colors flex items-center justify-between gap-3 cursor-pointer ${
                             included
                               ? 'bg-apricot/60 border-sienna/60 text-espresso'
@@ -381,7 +570,7 @@ export function MemoryBook({
                 <Images className="w-4 h-4 text-sienna" />
                 Include Photographs ({selectedPhotos.length} selected)
               </h3>
-              {photos.length === 0 ? (
+              {activePhotos.length === 0 ? (
                 <p className="text-xs text-taupe">
                   No photographs saved yet.{' '}
                   <Link to="/gallery" className="text-sienna hover:underline">
@@ -391,13 +580,13 @@ export function MemoryBook({
                 </p>
               ) : (
                 <ul className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
-                  {photos.map((photo) => {
+                  {activePhotos.map((photo) => {
                     const included = (activeBook.photoIds || []).includes(photo.id);
                     return (
                       <li key={photo.id}>
                         <button
                           type="button"
-                          onClick={() => onTogglePhotoInBook?.(activeBook.id, photo.id)}
+                          onClick={() => updateBookItems(activeBook.id, 'photoIds', photo.id)}
                           className={`w-full text-left px-3 py-2.5 rounded-xl border transition-colors flex items-center justify-between gap-3 cursor-pointer ${
                             included
                               ? 'bg-apricot/60 border-sienna/60 text-espresso'

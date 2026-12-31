@@ -120,6 +120,30 @@ export function MemoryLibrary({
     onShowToast?.('Memory deleted');
   };
 
+  const handleToggleFavorite = async (memoryId) => {
+    const memory = allMemories.find((item) => item.id === memoryId);
+    if (backendSignedIn && isBackendMemoryId(memoryId)) {
+      const result = await sarvamApi.updateMemory(memoryId, {
+        is_favorite: !memory?.isFavorite,
+      });
+      if (!result.ok || !result.data) {
+        setBackendError(result.error || 'Could not update this favorite.');
+        return;
+      }
+      setBackendMemories((current) =>
+        current.map((item) =>
+          item.id === memoryId
+            ? { ...item, isFavorite: Boolean(result.data.is_favorite) }
+            : item
+        )
+      );
+      onToggleFavorite?.(memoryId);
+      setBackendError('');
+      return;
+    }
+    onToggleFavorite?.(memoryId);
+  };
+
   useEffect(() => {
     return () => {
       if (audioUrl) URL.revokeObjectURL(audioUrl);
@@ -605,7 +629,7 @@ export function MemoryLibrary({
                 <MemoryCard
                   key={memory.id}
                   memory={memory}
-                  onToggleFavorite={onToggleFavorite}
+                  onToggleFavorite={handleToggleFavorite}
                   onToggleBookmark={onToggleBookmark}
                   onDeleteMemory={handleDelete}
                   onQuickListen={handleQuickListen}
@@ -619,7 +643,7 @@ export function MemoryLibrary({
                 <MemoryCard
                   key={memory.id}
                   memory={memory}
-                  onToggleFavorite={onToggleFavorite}
+                  onToggleFavorite={handleToggleFavorite}
                   onToggleBookmark={onToggleBookmark}
                   onDeleteMemory={handleDelete}
                   onQuickListen={handleQuickListen}
@@ -770,7 +794,7 @@ export function MemoryLibrary({
                   )}
                   <MemoryCard
                     memory={memory}
-                    onToggleFavorite={onToggleFavorite}
+                    onToggleFavorite={handleToggleFavorite}
                     onToggleBookmark={onToggleBookmark}
                     onDeleteMemory={handleDelete}
                     onQuickListen={handleQuickListen}

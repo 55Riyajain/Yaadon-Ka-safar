@@ -24,6 +24,8 @@ import { RecentPhotosSection } from '../components/dashboard/RecentPhotosSection
 import { UpcomingEventsCard } from '../components/dashboard/UpcomingEventsCard';
 import { RecentActivityCard } from '../components/dashboard/RecentActivityCard';
 import { dashboardService } from '../services/dashboardService';
+import { hasAccessToken, sarvamApi } from '../services/sarvamApi';
+import { isBackendMemoryId } from '../utils/memoryMapper';
 import { useLanguage } from '../i18n/LanguageContext';
 
 function getGreetingKey() {
@@ -136,12 +138,14 @@ function mapApiMemory(item) {
     year: item.year || '',
     imageUrl: safeImageUrl(item.image_url),
     hasAudio: Boolean(item.has_audio),
+    isFavorite: Boolean(item.is_favorite),
   };
 }
 
 function mapApiPhoto(item) {
   return {
     id: item.id,
+    sourceTable: item.source_table || 'family_photos',
     title: item.title,
     imageUrl: safeImageUrl(item.image_url),
     restoredImageUrl: safeImageUrl(item.restored_image_url),
@@ -149,6 +153,7 @@ function mapApiPhoto(item) {
     photoDate: item.event_date || '',
     uploadDate: item.created_at ? String(item.created_at).slice(0, 10) : '',
     memberName: item.member_name || (Array.isArray(item.people_names) ? item.people_names[0] || '' : ''),
+    isFavorite: Boolean(item.is_favorite),
   };
 }
 
@@ -288,6 +293,66 @@ export function Dashboard({
     setLoading(false);
     setRefreshing(false);
   }, []);
+
+  const handleDeleteMemory = async (memoryId) => {
+    if (hasAccessToken() && isBackendMemoryId(memoryId)) {
+      const result = await sarvamApi.deleteMemory(memoryId);
+      if (!result.ok) {
+        setLoadError(result.error || 'Could not delete this memory.');
+        return;
+      }
+      setApiMemories((current) =>
+        Array.isArray(current) ? current.filter((item) => item.id !== memoryId) : current
+      );
+    }
+    onDeleteMemory?.(memoryId);
+  };
+
+  const handleTogglePhotoFavorite = async (photoId) => {
+    const photo = resolvedPhotos.find((item) => item.id === photoId);
+    if (hasAccessToken() && isBackendMemoryId(photoId)) {
+      const nextFavorite = !photo?.isFavorite;
+      const result =
+        photo?.sourceTable === 'gallery_items'
+          ? await sarvamApi.updateGalleryItem(photoId, { is_favorite: nextFavorite })
+          : await sarvamApi.togglePhotoFavorite(photoId, nextFavorite);
+      if (!result.ok) {
+        setLoadError(result.error || 'Could not update this photograph.');
+        return;
+      }
+      setApiPhotos((current) =>
+        Array.isArray(current)
+          ? current.map((item) =>
+              item.id === photoId
+                ? { ...item, isFavorite: Boolean(result.data?.is_favorite ?? nextFavorite) }
+                : item
+            )
+          : current
+      );
+    }
+    onTogglePhotoFavorite?.(photoId);
+    onShowToast?.(
+      photo?.isFavorite ? t('common.unsavedNotice') : t('common.savedNotice')
+    );
+  };
+
+  const handleDeletePhoto = async (photoId) => {
+    if (hasAccessToken() && isBackendMemoryId(photoId)) {
+      const photo = resolvedPhotos.find((item) => item.id === photoId);
+      const result =
+        photo?.sourceTable === 'gallery_items'
+          ? await sarvamApi.deleteGalleryItem(photoId)
+          : await sarvamApi.deletePhoto(photoId);
+      if (!result.ok) {
+        setLoadError(result.error || 'Could not delete this photograph.');
+        return;
+      }
+      setApiPhotos((current) =>
+        Array.isArray(current) ? current.filter((item) => item.id !== photoId) : current
+      );
+    }
+    onDeletePhoto?.(photoId);
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -590,7 +655,7 @@ export function Dashboard({
               }
             : undefined
         }
-        onDeleteMemory={onDeleteMemory}
+        onDeleteMemory={handleDeleteMemory}
       />
 
       {/* Recently Uploaded Family Photos */}
@@ -601,18 +666,8 @@ export function Dashboard({
         emptyDescription={
           hasSearch ? t('dashboard.tryAnotherSearch') : t('dashboard.noPhotosDesc')
         }
-        onTogglePhotoFavorite={
-          onTogglePhotoFavorite
-            ? (id) => {
-                const target = photos.find((p) => p.id === id);
-                onTogglePhotoFavorite(id);
-                onShowToast?.(
-                  target?.isFavorite ? t('common.unsavedNotice') : t('common.savedNotice')
-                );
-              }
-            : undefined
-        }
-        onDeletePhoto={onDeletePhoto}
+        onTogglePhotoFavorite={handleTogglePhotoFavorite}
+        onDeletePhoto={handleDeletePhoto}
       />
 
       {/* Upcoming Events + Recent Family Activities */}
