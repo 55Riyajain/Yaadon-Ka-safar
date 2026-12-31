@@ -1,31 +1,62 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { DashboardLayout } from '../layouts/DashboardLayout';
-import { LandingPage } from '../pages/LandingPage';
-import { formatNameFromEmail, Login } from '../pages/Login';
-import { Signup } from '../pages/Signup';
-import { Dashboard } from '../pages/Dashboard';
-import { CreateFamilySpace } from '../pages/CreateFamilySpace';
-import { RecordMemory } from '../pages/RecordMemory';
-import { MemoryLibrary } from '../pages/MemoryLibrary';
-import { FamilyGallery } from '../pages/FamilyGallery';
-import { MemoryDetails } from '../pages/MemoryDetails';
-import { FamilyTimeline } from '../pages/FamilyTimeline';
-import { AskFamilyHistory } from '../pages/AskFamilyHistory';
-import { FamilyMembers } from '../pages/FamilyMembers';
-import { CallFamilyMore } from '../pages/CallFamilyMore';
-import { MemoryBook } from '../pages/MemoryBook';
-import { Settings } from '../pages/Settings';
 import { useLanguage } from '../i18n/LanguageContext';
 import { TEST_ACCOUNT } from '../data/familyMembers';
+import { clearAccessToken, sarvamApi, setAccessToken } from '../services/sarvamApi';
+
+const LANGUAGE_CODES = {
+  English: 'en-IN',
+  Hindi: 'hi-IN',
+  Bengali: 'bn-IN',
+  Tamil: 'ta-IN',
+  Marathi: 'mr-IN',
+  Gujarati: 'gu-IN',
+  Punjabi: 'pa-IN',
+};
+const LANGUAGE_LABELS = Object.fromEntries(
+  Object.entries(LANGUAGE_CODES).map(([label, code]) => [code, label])
+);
+
+const LandingPage = lazy(() => import('../pages/LandingPage'));
+const Login = lazy(() => import('../pages/Login'));
+const Signup = lazy(() => import('../pages/Signup'));
+const Dashboard = lazy(() => import('../pages/Dashboard'));
+const CreateFamilySpace = lazy(() => import('../pages/CreateFamilySpace'));
+const RecordMemory = lazy(() => import('../pages/RecordMemory'));
+const MemoryLibrary = lazy(() => import('../pages/MemoryLibrary'));
+const FamilyGallery = lazy(() =>
+  import('../pages/FamilyGallery').then(({ FamilyGallery: Page }) => ({
+    default: Page,
+  }))
+);
+const MemoryDetails = lazy(() => import('../pages/MemoryDetails'));
+const FamilyTimeline = lazy(() => import('../pages/FamilyTimeline'));
+const AskFamilyHistory = lazy(() => import('../pages/AskFamilyHistory'));
+const FamilyMembers = lazy(() => import('../pages/FamilyMembers'));
+const CallFamilyMore = lazy(() => import('../pages/CallFamilyMore'));
+const MemoryBook = lazy(() => import('../pages/MemoryBook'));
+const Settings = lazy(() => import('../pages/Settings'));
 
 export function AppRoutes({ store }) {
   const { t } = useLanguage();
   const handleSignOut = () => {
+    clearAccessToken();
     store.signOut();
     store.showToast(t('common.signedOut'));
   };
 
   return (
+    <Suspense
+      fallback={
+        <div
+          className="flex min-h-screen items-center justify-center text-espresso"
+          role="status"
+        >
+          Loading...
+        </div>
+      }
+    >
     <Routes>
       {/* Home / Public Landing */}
       <Route
@@ -56,10 +87,11 @@ export function AppRoutes({ store }) {
           <Login
             accounts={store.accounts}
             members={store.members}
-            onLogin={(email, profile) => {
+            onLogin={async (email, profile, password) => {
               const normalized = (email || '').trim().toLowerCase();
               const isTestLogin = normalized === TEST_ACCOUNT.email.toLowerCase();
               if (isTestLogin) {
+                clearAccessToken();
                 store.switchToAccount({
                   name: TEST_ACCOUNT.name,
                   email: TEST_ACCOUNT.email,
@@ -71,29 +103,36 @@ export function AppRoutes({ store }) {
                 store.showToast(
                   t('common.welcomeBackToast', { name: TEST_ACCOUNT.name.split(' ')[0] })
                 );
-                return;
+                return { ok: true, profile: TEST_ACCOUNT };
               }
-              const matched = profile || store.findAccountByEmail(email);
-              const fallbackName = formatNameFromEmail(email) || email.split('@')[0];
-              const nextUser = matched?.name
-                ? {
-                    name: matched.name,
-                    email: matched.email || email,
-                    relation: matched.relation || '',
-                    language: matched.language || 'English',
-                    location: matched.location || '',
-                  }
-                : {
-                    name: fallbackName,
-                    email,
-                    relation: '',
-                    location: '',
-                    bio: '',
-                  };
+              clearAccessToken();
+              const result = await sarvamApi.login(email, password || '');
+              if (!result.ok || !result.data?.access_token || !result.data?.user) {
+                return {
+                  ok: false,
+                  error: result.error || 'Could not sign in right now. Please try again.',
+                };
+              }
+
+              const backendUser = result.data.user;
+              const nextUser = {
+                name: backendUser.full_name,
+                email: backendUser.email,
+                relation: profile?.relation || '',
+                language:
+                  profile?.language ||
+                  LANGUAGE_LABELS[backendUser.preferred_language] ||
+                  backendUser.preferred_language,
+                location: profile?.location || '',
+                bio: '',
+              };
+              setAccessToken(result.data.access_token);
+              store.registerAccount(nextUser);
               store.switchToAccount(nextUser);
               store.showToast(
                 t('common.welcomeBackToast', { name: (nextUser.name || 'Friend').split(' ')[0] })
               );
+              return { ok: true, profile: nextUser };
             }}
           />
         }
@@ -102,27 +141,43 @@ export function AppRoutes({ store }) {
         path="/signup"
         element={
           <Signup
-            onSignup={(name, email, meta = {}) => {
+            onSignup={async (name, email, meta = {}) => {
               const cleanName = name.trim();
               const cleanEmail = email.trim();
-              store.registerAccount({
-                name: cleanName,
+              clearAccessToken();
+              const result = await sarvamApi.register({
+                full_name: cleanName,
                 email: cleanEmail,
-                relation: meta.relation || '',
-                language: meta.language || 'English',
-                location: meta.location || '',
+                password: meta.password,
+                preferred_language: LANGUAGE_CODES[meta.language] || 'en-IN',
               });
-              store.switchToAccount({
-                name: cleanName,
-                email: cleanEmail,
+              if (!result.ok || !result.data?.access_token || !result.data?.user) {
+                return {
+                  ok: false,
+                  error: result.error || 'Could not create your account. Please try again.',
+                };
+              }
+
+              const backendUser = result.data.user;
+              const nextUser = {
+                name: backendUser.full_name,
+                email: backendUser.email,
                 relation: meta.relation || '',
-                language: meta.language || 'English',
+                language:
+                  meta.language ||
+                  LANGUAGE_LABELS[backendUser.preferred_language] ||
+                  backendUser.preferred_language,
                 location: meta.location || '',
                 bio: '',
-              });
-              store.showToast(t('common.welcomeToast', { name: cleanName.split(' ')[0] }));
+              };
+              setAccessToken(result.data.access_token);
+              store.registerAccount(nextUser);
+              store.switchToAccount(nextUser);
+              store.showToast(t('common.welcomeToast', { name: nextUser.name.split(' ')[0] }));
+              return { ok: true };
             }}
             onUseTestAccount={() => {
+              clearAccessToken();
               store.switchToAccount({
                 name: TEST_ACCOUNT.name,
                 email: TEST_ACCOUNT.email,
@@ -354,6 +409,7 @@ export function AppRoutes({ store }) {
         element={<Navigate to={store.isAuthenticated ? '/dashboard' : '/'} replace />}
       />
     </Routes>
+    </Suspense>
   );
 }
 

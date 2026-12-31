@@ -124,6 +124,7 @@ export function Signup({ onSignup, onUseTestAccount }) {
   const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
 
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [shakeKey, setShakeKey] = useState(0);
   const [stamped, setStamped] = useState(false);
   const [redirectPaused, setRedirectPaused] = useState(false);
@@ -246,14 +247,15 @@ export function Signup({ onSignup, onUseTestAccount }) {
     setStep(1);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     if (step < 3) {
       handleNext();
       return;
     }
-    if (password.length < 6) {
-      triggerShake('Please choose a password with at least 6 characters.');
+    if (password.length < 8) {
+      triggerShake('Please choose a password with at least 8 characters.');
       return;
     }
     if (password !== confirmPassword) {
@@ -266,13 +268,21 @@ export function Signup({ onSignup, onUseTestAccount }) {
     }
 
     setError('');
-    setIsFlipped(false);
-    setStamped(true);
-    onSignup?.(name.trim(), email.trim(), {
+    setSubmitting(true);
+    const result = await onSignup?.(name.trim(), email.trim(), {
       relation: role,
       language,
       location: location.trim(),
+      password,
     });
+    setSubmitting(false);
+    if (result?.ok === false) {
+      triggerShake(result.error || 'Could not create your account. Please try again.');
+      return;
+    }
+
+    setIsFlipped(false);
+    setStamped(true);
   };
 
   // Interactive 3D-Flip + Tilt Heirloom Archive Pass
@@ -949,9 +959,12 @@ export function Signup({ onSignup, onUseTestAccount }) {
                 type="submit"
                 variant="primary"
                 size="lg"
+                disabled={submitting}
                 className={step === 1 ? 'w-full sm:w-auto sm:min-w-[180px]' : 'flex-1 sm:flex-none sm:min-w-[200px]'}
               >
-                {step < 3 ? (
+                {submitting ? (
+                  'Creating account...'
+                ) : step < 3 ? (
                   <>
                     Continue
                     <ArrowRight className="w-4 h-4" />

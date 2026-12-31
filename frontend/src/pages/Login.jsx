@@ -19,6 +19,7 @@ import {
 import { AuthShell, getSuggestedEmail, SoundwaveSignature } from '../components/AuthShell';
 import { Button } from '../components/Button';
 import { FAMILY_IMAGES, TEST_ACCOUNT } from '../data/familyMembers';
+import { formatNameFromEmail } from '../utils/formatNameFromEmail';
 
 const REMEMBER_EMAIL_KEY = 'yaadon_remembered_email_v2';
 const LEGACY_REMEMBER_EMAIL_KEY = 'yaadon_remembered_email';
@@ -64,16 +65,6 @@ const SIGN_IN_METHODS = [
   { id: 'otp', label: '6-Digit Code', icon: Mail },
   { id: 'link', label: 'Email Link', icon: Link2 },
 ];
-
-export function formatNameFromEmail(email) {
-  const clean = (email || '').trim().toLowerCase();
-  if (!clean.includes('@')) return '';
-  const localRaw = clean.split('@')[0] || '';
-  const firstSegment = localRaw.split(/[._+-]/)[0] || localRaw;
-  const lettersOnly = firstSegment.replace(/\d+/g, '');
-  if (lettersOnly.length < 2) return '';
-  return lettersOnly.charAt(0).toUpperCase() + lettersOnly.slice(1);
-}
 
 function deriveGreetingName(email, accounts, members) {
   const clean = email.trim().toLowerCase();
@@ -215,7 +206,7 @@ export function Login({ accounts = [], members = [], onLogin }) {
     }
   };
 
-  const finishLogin = (resolvedEmail, profileObj) => {
+  const finishLogin = async (resolvedEmail, profileObj, passwordValue = '') => {
     try {
       if (rememberMe) {
         window.localStorage.setItem(REMEMBER_EMAIL_KEY, resolvedEmail);
@@ -228,11 +219,17 @@ export function Login({ accounts = [], members = [], onLogin }) {
 
     setSubmitting(true);
     setError('');
-    const displayName = (profileObj?.name || greetingName || 'Friend').split(' ')[0];
+    const result = await onLogin?.(resolvedEmail, profileObj, passwordValue);
+    if (result?.ok === false) {
+      setSubmitting(false);
+      triggerShake(result.error || 'Could not sign in right now. Please try again.');
+      return;
+    }
 
+    const resolvedProfile = result?.profile || profileObj;
+    const displayName = (resolvedProfile?.name || greetingName || 'Friend').split(' ')[0];
     window.setTimeout(() => {
       setSuccessName(displayName);
-      onLogin?.(resolvedEmail, profileObj);
       redirectTimerRef.current = window.setTimeout(() => {
         navigate(redirectTo, { replace: true });
       }, 950);
@@ -275,7 +272,7 @@ export function Login({ accounts = [], members = [], onLogin }) {
       triggerShake('Please enter your password (at least 4 characters).');
       return;
     }
-    finishLogin(email.trim(), matchedProfile);
+    finishLogin(email.trim(), matchedProfile, password);
   };
 
   const handleSendOtp = () => {
