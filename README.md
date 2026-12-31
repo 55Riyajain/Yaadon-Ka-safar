@@ -23,11 +23,42 @@ A warm, modern, and responsive **React.js** frontend designed to help families r
 - **Family Members & Spaces** — Generation filters, member profiles with their saved memories, invite link copy, add-member modal, and multiple family archive spaces.
 - **Client-Side Persistence** — All edits, new memories, spaces, members, and profile changes persist in `localStorage` with a one-click reset option in Settings.
 
-> **Note:** This repository includes a FastAPI backend with PostgreSQL/Supabase support. The frontend still uses demonstration data and `localStorage`; it is not yet connected to the backend API.
+> **Note:** Email/password signup and sign-in use the FastAPI backend. The local test account remains available for previewing the app. Dashboard, family, memory, timeline, and gallery features use their backend endpoints where implemented; other workspace data is still stored in the browser.
 
-### Backend Database Setup
+### Backend Python Requirements and Database Setup
 
-Copy `backend/.env.example` to `backend/.env` and replace the placeholders with your PostgreSQL/Supabase connection details and required backend secrets. The backend loads this file regardless of the working directory. Never commit `backend/.env`; install the PostgreSQL driver with `python -m pip install -r backend/requirements.txt`.
+The backend requires **Python 3.10 or newer**. Install its direct Python dependencies from the repository root:
+
+```bash
+python -m pip install -r backend/requirements.txt
+```
+
+The root-level `requirements.txt` includes the same backend requirements, so `python -m pip install -r requirements.txt` also works. The backend dependencies are:
+
+| Package in `backend/requirements.txt` | Python module / command | Purpose |
+| --- | --- | --- |
+| `fastapi` | `fastapi` | REST API framework |
+| `uvicorn[standard]` | `uvicorn` | ASGI server used to run the API |
+| `SQLAlchemy` | `sqlalchemy` | Database ORM and SQL toolkit |
+| `psycopg[binary]` | `psycopg` | PostgreSQL driver |
+| `pydantic` | `pydantic` | Request and response validation |
+| `pydantic-settings` | `pydantic_settings` | Environment-based application settings |
+| `python-dotenv` | `dotenv` | Load settings from `backend/.env` |
+| `python-multipart` | `multipart` | Handle uploaded audio and media |
+| `email-validator` | `email_validator` | Validate account email addresses |
+| `httpx` | `httpx` | HTTP calls to Sarvam and Supabase Storage |
+| `bcrypt` | `bcrypt` | Password hashing |
+| `PyJWT` | `jwt` | Create and validate authentication tokens |
+
+Python standard-library modules (such as `datetime`, `json`, `logging`, `pathlib`, and `uuid`) are included with Python and do not need separate installation. Transitive packages are installed automatically by pip.
+
+Copy `backend/.env.example` to `backend/.env` and replace the placeholders with your PostgreSQL/Supabase connection details and required backend secrets. The backend loads this file regardless of the working directory. Never commit `backend/.env`.
+
+### Run the connected app locally
+
+1. Configure `backend/.env`, then start the API from the repository root with `python -m uvicorn app.main:app --app-dir backend --reload --port 8000`.
+2. Start the frontend with `cd frontend` and `npm run dev`. Vite proxies `/api` requests to `http://127.0.0.1:8000` by default; set `VITE_API_PROXY_TARGET` in `frontend/.env.local` to use a different backend URL.
+3. For a separately hosted frontend and API, set `VITE_API_BASE_URL` to the API origin when building the frontend and include the frontend origin in the backend's `ALLOWED_ORIGINS`.
 
 ---
 

@@ -206,7 +206,7 @@ export function Login({ accounts = [], members = [], onLogin }) {
     }
   };
 
-  const finishLogin = (resolvedEmail, profileObj) => {
+  const finishLogin = async (resolvedEmail, profileObj, passwordValue = '') => {
     try {
       if (rememberMe) {
         window.localStorage.setItem(REMEMBER_EMAIL_KEY, resolvedEmail);
@@ -219,11 +219,17 @@ export function Login({ accounts = [], members = [], onLogin }) {
 
     setSubmitting(true);
     setError('');
-    const displayName = (profileObj?.name || greetingName || 'Friend').split(' ')[0];
+    const result = await onLogin?.(resolvedEmail, profileObj, passwordValue);
+    if (result?.ok === false) {
+      setSubmitting(false);
+      triggerShake(result.error || 'Could not sign in right now. Please try again.');
+      return;
+    }
 
+    const resolvedProfile = result?.profile || profileObj;
+    const displayName = (resolvedProfile?.name || greetingName || 'Friend').split(' ')[0];
     window.setTimeout(() => {
       setSuccessName(displayName);
-      onLogin?.(resolvedEmail, profileObj);
       redirectTimerRef.current = window.setTimeout(() => {
         navigate(redirectTo, { replace: true });
       }, 950);
@@ -266,7 +272,7 @@ export function Login({ accounts = [], members = [], onLogin }) {
       triggerShake('Please enter your password (at least 4 characters).');
       return;
     }
-    finishLogin(email.trim(), matchedProfile);
+    finishLogin(email.trim(), matchedProfile, password);
   };
 
   const handleSendOtp = () => {
