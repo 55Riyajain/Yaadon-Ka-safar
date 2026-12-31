@@ -526,6 +526,9 @@ export function Signup({ onSignup, onUseTestAccount }) {
               <p className="text-[11px] text-umber truncate tabular-nums mt-0.5">
                 {TEST_ACCOUNT.email} · {TEST_ACCOUNT.password}
               </p>
+              <p className="text-[11px] text-taupe mt-1">
+                Browser-only demo; backend features require a cloud account.
+              </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <button

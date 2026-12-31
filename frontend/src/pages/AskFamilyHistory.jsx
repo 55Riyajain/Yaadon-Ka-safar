@@ -136,6 +136,10 @@ export function AskFamilyHistory({ memories = [], members = [], onShowToast }) {
   const askQuestion = async (rawText) => {
     const text = rawText.trim();
     if (!text || thinking) return;
+    if (!backendSignedIn) {
+      setApiError('This browser-only demo is not connected to a backend account. Sign in or create an account to use family-history chat.');
+      return;
+    }
 
     const nowTime = new Date().toLocaleTimeString([], {
       hour: '2-digit',
@@ -196,6 +200,10 @@ export function AskFamilyHistory({ memories = [], members = [], onShowToast }) {
       setRecording(false);
       return;
     }
+    if (!backendSignedIn) {
+      setApiError('Voice questions require a signed-in backend account.');
+      return;
+    }
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       setApiError('Microphone recording is not supported in this browser.');
       return;
@@ -237,6 +245,10 @@ export function AskFamilyHistory({ memories = [], members = [], onShowToast }) {
   };
 
   const handleReadAloud = async (msg) => {
+    if (!backendSignedIn) {
+      setApiError('Voice playback requires a signed-in backend account.');
+      return;
+    }
     setApiError('');
     setSpeakingId(msg.id);
     const hasDevanagari = /[\u0900-\u097F]/.test(msg.text || '');
@@ -254,6 +266,10 @@ export function AskFamilyHistory({ memories = [], members = [], onShowToast }) {
   };
 
   const handleCheckVoiceAgents = async () => {
+    if (!backendSignedIn) {
+      setAgentsError('Voice companions require a signed-in backend account.');
+      return;
+    }
     setAgentsError('');
     setAgentsLoading(true);
     const res = await sarvamApi.listDeployments();
@@ -317,6 +333,23 @@ export function AskFamilyHistory({ memories = [], members = [], onShowToast }) {
           )}
         </div>
       </div>
+
+      {!backendSignedIn && (
+        <div
+          role="status"
+          className="rounded-xl border border-sand-border bg-parchment px-4 py-3 text-sm text-umber"
+        >
+          This demo account keeps data in this browser and is not connected to the backend.{' '}
+          <Link to="/login" className="font-medium text-chestnut underline underline-offset-2">
+            Sign in
+          </Link>{' '}
+          or{' '}
+          <Link to="/signup" className="font-medium text-chestnut underline underline-offset-2">
+            create a cloud account
+          </Link>{' '}
+          to use server-backed chat and voice features.
+        </div>
+      )}
 
 
       {replyAudioUrl && (
@@ -465,7 +498,8 @@ export function AskFamilyHistory({ memories = [], members = [], onShowToast }) {
                   key={q}
                   type="button"
                   onClick={() => askQuestion(q)}
-                  className="text-xs px-3 py-1.5 rounded-lg bg-warm-white border border-sand-border text-umber hover:border-sienna hover:text-espresso transition-colors cursor-pointer"
+                  disabled={!backendSignedIn}
+                  className="text-xs px-3 py-1.5 rounded-lg bg-warm-white border border-sand-border text-umber hover:border-sienna hover:text-espresso transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {q}
                 </button>
@@ -487,7 +521,7 @@ export function AskFamilyHistory({ memories = [], members = [], onShowToast }) {
             <button
               type="button"
               onClick={toggleVoiceInput}
-              disabled={transcribing}
+              disabled={!backendSignedIn || transcribing}
               aria-label={recording ? 'Stop voice question' : 'Ask by voice'}
               title={recording ? 'Stop recording' : 'Record voice question'}
               className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
@@ -508,10 +542,11 @@ export function AskFamilyHistory({ memories = [], members = [], onShowToast }) {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
+              disabled={!backendSignedIn}
               placeholder={recording ? 'Listening… tap stop when finished' : 'Ask about a family story, recipe, festival, or letter…'}
               className="flex-1 px-4 py-2.5 rounded-xl bg-cream border border-sand-strong text-sm text-espresso placeholder:text-taupe/70 focus:border-sienna outline-none"
             />
-            <Button type="submit" variant="primary" size="md" disabled={!input.trim() || thinking}>
+            <Button type="submit" variant="primary" size="md" disabled={!backendSignedIn || !input.trim() || thinking}>
               <Send className="w-4 h-4" />
               <span className="hidden sm:inline">{thinking ? 'Asking…' : 'Send'}</span>
             </Button>
@@ -600,7 +635,7 @@ export function AskFamilyHistory({ memories = [], members = [], onShowToast }) {
                   size="sm"
                   className="w-full"
                   onClick={handleCheckVoiceAgents}
-                  disabled={agentsLoading}
+                  disabled={!backendSignedIn || agentsLoading}
                 >
                   {agentsLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   Check Connected Voice Agents
